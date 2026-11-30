@@ -1,6 +1,7 @@
 # OP3000 — Dual-Chip FM Arcade Synthesizer for Akai MPC
 
 [![MPC Plugins](https://mpcplugins.github.io/badge/op3000.svg)](https://thediskking.com/plugins/op3000/)
+[![CI](https://github.com/stampman3000-jpg/op3000/actions/workflows/ci.yml/badge.svg)](https://github.com/stampman3000-jpg/op3000/actions/workflows/ci.yml)
 
 ![OP3000](screenshots/op3000.png)
 
