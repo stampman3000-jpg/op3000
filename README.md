@@ -35,11 +35,22 @@ Licensed under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NO
 
 *(17.9× faster than gate-level Nuked-OPM on Gen1 MPC One while preserving Yamaha's exact ROM tables, EG, algorithms, feedback shift, `DT2`, `SSG-EG`, and 9-bit ladder DAC.)*
 
+## Q-Links
+
+On the MPC One, the Q-Link button cycles four columns. In Program Mode, the four knobs follow the listed order within each bank.
+
+1. **Engine** — Chip Mode, Algorithm, Feedback, FM Bite
+2. **Envelope** — Attack, Decay, Release, Detune
+3. **Colour / FX** — PSG Sub, PCB Tone, Chorus, Delay Send
+4. **Mod** — LFO Speed, Vib / PM, Chip Blend, Volume
+
+Screen Mode follows the active tab or sub-tab. Version 1.0.2 preserves parameter indices and the sound of existing presets and projects.
+
 ## Build & Verify
 ```bash
 bash tools/build_all.sh
 bash tools/run_tests.sh
 ```
-Deployable archive: `dist/op3000-1.0.1-mpc.zip` (extract `"Stampman3000 - VST - OP3000"` into `VST2 Plugins/` on your MPC drive).
+Deployable archive: `dist/op3000-1.0.2-mpc.zip` (extract `"Stampman3000 - VST - OP3000"` into `VST2 Plugins/` on your MPC drive).
 
 ☕ If this saves you time, you can [buy me a coffee](https://paypal.me/johnnybarter1).

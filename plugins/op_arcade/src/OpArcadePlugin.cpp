@@ -112,7 +112,7 @@ public:
         info.name         = "OP3000";
         info.vendor       = "Stampman3000";
         info.uniqueId     = MPC_FOURCC ('O', 'P', 'A', 'R');
-        info.version      = 1001;
+        info.version      = 1002;
         info.isInstrument = true;
         info.numInputs    = 0;
         info.numOutputs   = 2;

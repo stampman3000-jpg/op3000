@@ -317,24 +317,12 @@ def main():
                 },
             ],
         },
-        "Program Mode Q-Links": {
-            "Q-Link 1": 5,   # FM Bite
-            "Q-Link 2": 2,   # Algorithm
-            "Q-Link 3": 3,   # Feedback
-            "Q-Link 4": 1,   # Chip Mode
-            "Q-Link 5": 6,   # Attack
-            "Q-Link 6": 7,   # Decay
-            "Q-Link 7": 8,   # Release
-            "Q-Link 8": 9,   # Detune
-            "Q-Link 9": 13,  # PSG Sub
-            "Q-Link 10": 14, # PCB Tone
-            "Q-Link 11": 15, # Chorus
-            "Q-Link 12": 16, # Delay Send
-            "Q-Link 13": 10, # LFO Speed
-            "Q-Link 14": 11, # Vib / PM
-            "Q-Link 15": 53, # Chip Blend
-            "Q-Link 16": 0,  # Volume
-        },
+        "Program Mode Q-Links": make_qlink_dict([
+            [1, 2, 3, 5],     # Chip Mode, Algorithm, Feedback, FM Bite
+            [6, 7, 8, 9],     # Attack, Decay, Release, Detune
+            [13, 14, 15, 16], # PSG Sub, PCB Tone, Chorus, Delay Send
+            [10, 11, 53, 0],  # LFO Speed, Vib / PM, Chip Blend, Volume
+        ]),
     }
 
     with open(os.path.join(SKIN_DIR, "TUI.json"), "w", encoding="utf-8") as fh:
