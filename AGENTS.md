@@ -34,6 +34,11 @@ bash tools/run_tests.sh
 - A wide-open filter is bypassed on purpose, so existing presets stay dry and the dry FM path stays cheap. Leave that bypass.
 - `.gitignore` ignores `*.png` except `screenshots/*.png`. Skin PNGs under `plugins/` are build output.
 
+## MPC deployment
+
+- Get Johnny's approval before accessing the MPC or deploying a build.
+- After an authorized plugin deploy, run `systemctl restart acvs` to rescan plugins and return to the new-project screen. Reserve a full device reboot for an explicit request to reboot the whole MPC.
+
 ## Release
 
 Tags `v1.0.0` and `v1.0.1` are already published. `plugin.json` says `1.0.1`.
