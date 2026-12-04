@@ -38,10 +38,10 @@ SynthParams factory (std::string_view name)
 }
 
 Stereo render (const SynthParams& p, int note, int frames = kLength, int block = kBlockSize,
-               int skippedSlots = 0, int secondNote = -1)
+               int skippedSlots = 0, int secondNote = -1, int sampleRate = kSampleRate)
 {
     OpArcadeEngine engine;
-    engine.prepare (kSampleRate);
+    engine.prepare (sampleRate);
     if (secondNote >= 0) engine.noteOn (note, 0.90f, p);
 
     // Consume allocation ages without audible notes. AR 1 starts at silence and key-off
@@ -143,18 +143,49 @@ void probeOpm()
     auto off = p;
     off.opmNoise = 0;
     constexpr int frames = kSampleRate / 4;
-    for (int slot : { 0, 1, 7 })
+    for (int slot = 0; slot < 8; ++slot)
     {
         const auto on = render (p, 60, frames, kBlockSize, slot);
         const auto tone = render (off, 60, frames, kBlockSize, slot);
-        std::printf ("OPM slot %d: noise on/off RMS delta %.6f\n", slot,
-                     stats (on.left, 0.0, 0.25, &tone.left).rms);
+        const auto delta = stats (on.left, 0.0, 0.25, &tone.left).rms;
+        std::printf ("OPM slot %d: noise on/off RMS delta %.6f\n", slot, delta);
+        if (delta < 0.10) throw std::runtime_error ("An OPM slot is missing OP4 noise");
     }
+
+    for (int sampleRate : { 44100, 48000 })
+    {
+        for (int chipMode : { 0, 2 })
+        {
+            auto filtered = p;
+            filtered.chipMode = chipMode;
+            filtered.filtCut = 0.8f;
+            auto clean = filtered;
+            clean.opmNoise = 0;
+            const int slots = chipMode == 0 ? 8 : 6;
+            for (int slot = 0; slot < slots; ++slot)
+            {
+                const auto on = render (filtered, 60, frames, kBlockSize, slot, -1, sampleRate);
+                const auto tone = render (clean, 60, frames, kBlockSize, slot, -1, sampleRate);
+                if (stats (on.left, 0.0, 0.25, &tone.left).rms < 0.10)
+                    throw std::runtime_error ("A filtered OPM or HYBRID slot is missing OP4 noise");
+            }
+        }
+    }
+    std::puts ("Filtered OPM and HYBRID noise was audible in every slot at 44.1 and 48 kHz.");
+
+    auto opn2 = p;
+    opn2.chipMode = 1;
+    auto cleanOpn2 = opn2;
+    cleanOpn2.opmNoise = 0;
+    if (render (opn2, 60, frames).left != render (cleanOpn2, 60, frames).left)
+        throw std::runtime_error ("OPM Noise affected OPN2-only output");
 
     const auto twoAt128 = render (p, 60, frames, 128, 6, 67);
     const auto twoAt64 = render (p, 60, frames, 64, 6, 67);
     std::printf ("OPM slots 0 + 7: 128 vs 64 frame RMS delta %.6f\n",
                  stats (twoAt128.left, 0.0, 0.25, &twoAt64.left).rms);
+    if (twoAt128.left != twoAt64.left || twoAt128.right != twoAt64.right)
+        throw std::runtime_error ("OPM polyphonic noise depends on render block size");
 
     auto fast = p;
     fast.lfoSpeed = 1.0f;
@@ -162,6 +193,8 @@ void probeOpm()
     const auto b = render (fast, 60, frames);
     std::printf ("OPM with zero LFO depths: speed-only RMS delta %.6f before wrap, %.6f after\n",
                  stats (a.left, 0.0, 0.05, &b.left).rms, stats (a.left, 0.10, 0.25, &b.left).rms);
+    if (a.left != b.left || a.right != b.right)
+        throw std::runtime_error ("LFO changed the OPM noise sequence");
 
     auto merge = factory ("Capcom Brass (OPM)");
     merge.opmNoise = 22;
@@ -180,23 +213,35 @@ void probePsg (int note)
 {
     constexpr float invRate = 1.0f / kSampleRate;
     constexpr float decay = 0.16f; // Arcade Noise Perc
-    const float tau = 0.015f + 1.4f * decay * decay;
+    const float tau = PsgVoice::envelopeSeconds (decay);
     const float coefficient = std::exp (-invRate / tau);
+    const float attack = PsgVoice::noiseAttackCoefficient (invRate);
+    constexpr int wave = PsgVoice::kNoiseWave;
     PsgVoice psg;
-    psg.reset();
     psg.hz = 440.0f * std::exp2 ((note - 69) / 12.0f);
-    psg.gate = true;
+    psg.keyOn (true);
     std::vector<float> samples (kSampleRate);
-    for (float& sample : samples) sample = psg.tick (invRate, 4, coefficient);
+    for (float& sample : samples) sample = psg.tick (invRate, wave, coefficient, attack);
     const auto firstLow = std::find_if (samples.begin(), samples.end(), [] (float x) { return x < 0.0f; });
     const auto firstHigh = std::find_if (firstLow, samples.end(), [] (float x) { return x > 0.0f; });
-    psg.gate = false;
-    for (int i = 0; i < kSampleRate / 10; ++i) psg.tick (invRate, 4, coefficient);
+    const double earlyRms = stats (samples, 0.02, 0.08).rms;
+    const double lateRms = stats (samples, 0.75, 1.0).rms;
     std::printf ("Raw PSG note %d: clock %.1f Hz, first low %.2f ms, next high %.2f ms, "
-                 "held RMS %.5f / %.5f, env after 100 ms off %.5f\n", note, psg.hz * 12.0f,
+                 "held RMS %.5f / %.5f\n", note, psg.hz * 12.0f,
                  (firstLow - samples.begin()) * 1000.0 / kSampleRate,
                  (firstHigh - samples.begin()) * 1000.0 / kSampleRate,
-                 stats (samples, 0.25, 0.50).rms, stats (samples, 0.75, 1.0).rms, psg.env);
+                 earlyRms, lateRms);
+    if (firstHigh - firstLow > kSampleRate / 500 || std::abs (samples.front()) > 0.02f
+        || earlyRms < 0.10 || lateRms != 0.0 || ! psg.isSilent (wave))
+        throw std::runtime_error ("PSG noise onset or held decay regressed");
+
+    psg.keyOn (true);
+    for (int i = 0; i < kSampleRate / 1000; ++i) psg.tick (invRate, wave, coefficient, attack);
+    const float level = psg.noiseEnv;
+    psg.keyOff();
+    const float released = psg.tick (invRate, wave, coefficient, attack);
+    if (level < 0.5f || std::abs (released) >= 0.65f * level)
+        throw std::runtime_error ("PSG noise failed to retrigger or respond to an early key-up");
 }
 } // namespace
 

@@ -10,6 +10,10 @@ mkdir -p "$TMP"
 echo "== Q-Link map validation =="
 python3 "$ROOT/tests/test_qlinks.py"
 
+echo "== Noise regression probes and WAV renders =="
+clang++ -std=c++17 -O2 -Wall -Wextra "$ROOT/tests/render_noise_audit.cpp" -o "$TMP/render_noise_audit"
+"$TMP/render_noise_audit" "$TMP/noise-audit/after"
+
 echo "== 1/3: Dual-Chip Silicon Tuning, FM Bite, PSG & 32-Preset Suite =="
 clang++ -std=c++17 -O3 -Wall -Wextra "$ROOT/tests/test_op_arcade.cpp" -o "$TMP/test_op_arcade"
 "$TMP/test_op_arcade"

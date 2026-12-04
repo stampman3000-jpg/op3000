@@ -292,27 +292,79 @@ struct HybridVoiceFilter
     }
 };
 
-// Authentic SN76489-style PSG Sub-Chip voice (square / sub / narrow pulse / 15-bit LFSR noise)
+struct OpmNoiseClock
+{
+    uint32_t lfsr = 0x15555u;
+    float phase = 0.0f;
+
+    static float phaseStep (int setting, float invSr)
+    {
+        return setting > 0 ? clampf ((float) (1 + setting) * 520.0f * invSr, 0.01f, 0.95f) : 0.0f;
+    }
+
+    inline int32_t tick (float step)
+    {
+        phase += step;
+        if (phase >= 1.0f)
+        {
+            phase -= 1.0f;
+            const uint32_t bit = (lfsr ^ (lfsr >> 3)) & 1u;
+            lfsr = (lfsr >> 1) | (bit << 16);
+        }
+        return (int32_t) (lfsr & 1u);
+    }
+};
+
+// SN76489-style PSG sub-chip (square / sub / narrow pulse / 15-bit LFSR noise).
 struct PsgVoice
 {
+    static constexpr int kNoiseWave = 4;
+    static constexpr float kNoiseAttackSeconds = 0.001f;
+
     float phase = 0.0f;
     float env   = 0.0f;
     bool  gate  = false;
     float hz    = 220.0f;
-    uint16_t lfsr = 0x4000u;
-    float noiseOut = 1.0f;
+    uint16_t lfsr = 0x4A95u; // Nonzero seed with alternating signs at start.
     float noiseCnt = 0.0f;
+    float noiseEnv = 0.0f;
+    bool noiseAttack = false;
 
-    void reset() { phase = 0.0f; env = 0.0f; gate = false; lfsr = 0x4000u; noiseOut = 1.0f; noiseCnt = 0.0f; }
+    static float envelopeSeconds (float decay) { return 0.015f + 1.4f * decay * decay; }
+    static float noiseAttackCoefficient (float invSr) { return 1.0f - std::exp (-invSr / kNoiseAttackSeconds); }
 
-    inline float tick (float invSr, int wave, float decCoef)
+    void keyOn (bool retrigger)
     {
-        if (gate) env += (1.0f - env) * 0.04f;
-        else      env *= decCoef;
-        if (env < 1e-4f) { env = 0.0f; return 0.0f; }
+        gate = true;
+        if (retrigger) noiseAttack = true;
+    }
 
-        if (wave == 4)
+    void keyOff()
+    {
+        gate = false;
+        noiseAttack = false;
+    }
+
+    bool isSilent (int wave) const
+    {
+        return wave == kNoiseWave ? (! noiseAttack && noiseEnv <= 1e-4f) : (! gate && env <= 1e-4f);
+    }
+
+    inline float tick (float invSr, int wave, float decCoef, float noiseAttCoef)
+    {
+        if (wave == kNoiseWave)
         {
+            if (noiseAttack)
+            {
+                noiseEnv += (1.0f - noiseEnv) * noiseAttCoef;
+                if (noiseEnv >= 0.95f) noiseAttack = false;
+            }
+            else
+            {
+                noiseEnv *= decCoef;
+                if (noiseEnv < 1e-4f) { noiseEnv = 0.0f; return 0.0f; }
+            }
+
             const float step = clampf (hz * 12.0f * invSr, 0.002f, 0.5f);
             noiseCnt += step;
             if (noiseCnt >= 1.0f)
@@ -320,10 +372,13 @@ struct PsgVoice
                 noiseCnt -= 1.0f;
                 const uint16_t bit = ((lfsr & 1u) ^ ((lfsr >> 1) & 1u)) & 1u;
                 lfsr = (uint16_t) ((lfsr >> 1) | (bit << 14));
-                noiseOut = (lfsr & 1u) ? 0.65f : -0.65f;
             }
-            return noiseOut * env;
+            return ((lfsr & 1u) ? 0.65f : -0.65f) * noiseEnv;
         }
+
+        if (gate) env += (1.0f - env) * 0.04f;
+        else      env *= decCoef;
+        if (env < 1e-4f) { env = 0.0f; return 0.0f; }
 
         const float mult = (wave == 1) ? 0.5f : (wave == 2 ? 0.25f : 1.0f);
         const float pw   = (wave == 3) ? 0.22f : 0.50f;
@@ -523,6 +578,7 @@ public:
         uint64_t age  = 0;
         Ym4OpVoice opmV;
         Ym4OpVoice opn2V;
+        OpmNoiseClock opmNoise;
         PsgVoice   psg;
         HybridVoiceFilter vcf;
     };
@@ -531,6 +587,7 @@ public:
     {
         sr_    = sampleRate > 8000.0 ? sampleRate : 44100.0;
         invSr_ = 1.0f / (float) sr_;
+        psgNoiseAttCoef_ = PsgVoice::noiseAttackCoefficient (invSr_);
         fx_.prepare ((float) sr_);
         resetChips();
     }
@@ -543,18 +600,14 @@ public:
         ageCounter_ = 0;
         lfoPhase_ = 0.0f;
         lfoRndVal_ = 0.0f;
-        opmLfsr_ = 0x1FFFFu;
-        opmNoiseCnt_ = 0.0f;
-        opmNoiseSign_ = 1;
+        lfoRng_ = 0x1FFFFu;
         outPeakL_ = outPeakR_ = 0.0f;
         activeVoices_ = 0;
-        for (auto& v : voices_)
+        for (int ch = 0; ch < kMaxVoices; ++ch)
         {
+            auto& v = voices_[ch];
             v = VoiceSlot {};
-            v.opmV.reset();
-            v.opn2V.reset();
-            v.psg.reset();
-            v.vcf.reset();
+            v.opmNoise.lfsr += 0x713u * (uint32_t) ch;
         }
         fx_.reset();
     }
@@ -566,7 +619,7 @@ public:
         {
             voices_[ch].held = false;
             voices_[ch].sustained = false;
-            voices_[ch].psg.gate = false;
+            voices_[ch].psg.keyOff();
             voices_[ch].vcf.noteOff();
             for (int op = 0; op < 4; ++op)
             {
@@ -588,7 +641,7 @@ public:
                 if (voices_[ch].sustained && ! voices_[ch].held)
                 {
                     voices_[ch].sustained = false;
-                    voices_[ch].psg.gate = false;
+                    voices_[ch].psg.keyOff();
                     voices_[ch].vcf.noteOff();
                     for (int op = 0; op < 4; ++op)
                     {
@@ -615,12 +668,16 @@ public:
             v.panDetuneSemis = detSemi;
             v.panL = pL; v.panR = pR;
             v.age = ++ageCounter_;
-            v.psg.gate = true;
+            v.psg.keyOn (! legato);
             if (! legato)
             {
                 v.opmV.fb0 = v.opmV.fb1 = 0;
                 v.opn2V.fb0 = v.opn2V.fb1 = 0;
-                if (wasInactive) v.vcf.reset();
+                if (wasInactive)
+                {
+                    v.psg.noiseEnv = 0.0f;
+                    v.vcf.reset();
+                }
                 v.vcf.noteOn();
                 for (int op = 0; op < 4; ++op)
                 {
@@ -696,7 +753,7 @@ public:
                 }
                 else
                 {
-                    voices_[ch].psg.gate = false;
+                    voices_[ch].psg.keyOff();
                     voices_[ch].vcf.noteOff();
                     for (int op = 0; op < 4; ++op)
                     {
@@ -769,8 +826,8 @@ public:
         if (lfoPhase_ >= 1.0f)
         {
             lfoPhase_ -= std::floor (lfoPhase_);
-            opmLfsr_ ^= opmLfsr_ << 13; opmLfsr_ ^= opmLfsr_ >> 17; opmLfsr_ ^= opmLfsr_ << 5;
-            lfoRndVal_ = (float) (int32_t) opmLfsr_ * (1.0f / 2147483648.0f);
+            lfoRng_ ^= lfoRng_ << 13; lfoRng_ ^= lfoRng_ >> 17; lfoRng_ ^= lfoRng_ << 5;
+            lfoRndVal_ = (float) (int32_t) lfoRng_ * (1.0f / 2147483648.0f);
         }
         float lfoBi = 0.0f;
         if (p.lfoWave == 0)      lfoBi = 1.0f - 2.0f * lfoPhase_;
@@ -789,12 +846,13 @@ public:
         const float portaCoef = p.porta > 0.005f
             ? (1.0f - std::exp (-(float) numFrames / ((0.008f + 0.45f * p.porta * p.porta) * (float) sr_)))
             : 1.0f;
-        const float psgDecCoef = std::exp (-1.0f / ((0.015f + 1.4f * p.psgDecay * p.psgDecay) * (float) sr_));
+        const float psgDecCoef = std::exp (-1.0f / (PsgVoice::envelopeSeconds (p.psgDecay) * (float) sr_));
 
         constexpr float kYmNorm = 1.0f / 6800.0f; // hot hardware level (~-4 dBFS single note, clean chord headroom!)
         const float scaleOpm  = gOpm  * kYmNorm;
         const float scaleOpn2 = gOpn2 * kYmNorm;
-        const float noiseStep = p.opmNoise > 0 ? clampf ((float) (1 + p.opmNoise) * 520.0f * invSr_, 0.01f, 0.95f) : 0.0f;
+        const float noiseStep = OpmNoiseClock::phaseStep (p.opmNoise, invSr_);
+        const bool useNoise = noiseStep > 0.0f;
         const bool  needFilter = (p.filtMode == 2 || p.filtMode == 3)
                               || p.filtCut < 0.995f || p.filtRes > 0.005f || p.filtHpf > 0.005f
                               || p.filtDrive > 0.005f || std::fabs (p.filtEnvAmt) > 0.005f || p.filtLfo > 0.005f;
@@ -815,7 +873,7 @@ public:
 
                 const bool opmSilent  = ! runOpm  || v.opmV.isSilent();
                 const bool opn2Silent = ! runOpn2 || v.opn2V.isSilent();
-                const bool psgSilent  = (p.psgMix <= 0.005f) || (! v.psg.gate && v.psg.env <= 1e-4f);
+                const bool psgSilent  = (p.psgMix <= 0.005f) || v.psg.isSilent (p.psgWave);
                 const bool vcfSilent  = ! needFilter || v.vcf.isQuiet();
                 if (opmSilent && opn2Silent && psgSilent && vcfSilent)
                 {
@@ -854,26 +912,15 @@ public:
                                           * std::pow (2.0, (double) dt1Cents[op] / 1200.0);
                         incOpm[op] = (uint32_t) std::min (opHz * phaseScale, 1.9e9);
                     }
-                    const bool useNoise = (p.opmNoise > 0) && (ch == maxV - 1 || ch == 0);
                     const int noSsg[4] = { 0, 0, 0, 0 };
 
                     if (needFilter)
                     {
                         for (int i = 0; i < chunk; ++i)
                         {
-                            if (useNoise)
-                            {
-                                opmNoiseCnt_ += noiseStep;
-                                if (opmNoiseCnt_ >= 1.0f)
-                                {
-                                    opmNoiseCnt_ -= 1.0f;
-                                    const uint32_t b = ((opmLfsr_ & 1u) ^ ((opmLfsr_ >> 3) & 1u)) & 1u;
-                                    opmLfsr_ = (opmLfsr_ >> 1) | (b << 16);
-                                    opmNoiseSign_ = (opmLfsr_ & 1u) ? 1 : 0;
-                                }
-                            }
+                            const int32_t noiseSign = useNoise ? v.opmNoise.tick (noiseStep) : 0;
                             const int32_t s = v.opmV.tick (alg, fb, incOpm, tl10, arInc, d1Inc, d2Inc, rrInc, slTgt,
-                                                           amAtten, noSsg, useNoise, opmNoiseSign_, false);
+                                                           amAtten, noSsg, useNoise, noiseSign, false);
                             vBuf[i] += (float) s * scaleOpm;
                         }
                     }
@@ -883,19 +930,9 @@ public:
                         const float pR = v.panR * scaleOpm;
                         for (int i = 0; i < chunk; ++i)
                         {
-                            if (useNoise)
-                            {
-                                opmNoiseCnt_ += noiseStep;
-                                if (opmNoiseCnt_ >= 1.0f)
-                                {
-                                    opmNoiseCnt_ -= 1.0f;
-                                    const uint32_t b = ((opmLfsr_ & 1u) ^ ((opmLfsr_ >> 3) & 1u)) & 1u;
-                                    opmLfsr_ = (opmLfsr_ >> 1) | (b << 16);
-                                    opmNoiseSign_ = (opmLfsr_ & 1u) ? 1 : 0;
-                                }
-                            }
+                            const int32_t noiseSign = useNoise ? v.opmNoise.tick (noiseStep) : 0;
                             const int32_t s = v.opmV.tick (alg, fb, incOpm, tl10, arInc, d1Inc, d2Inc, rrInc, slTgt,
-                                                           amAtten, noSsg, useNoise, opmNoiseSign_, false);
+                                                           amAtten, noSsg, useNoise, noiseSign, false);
                             const float sf = (float) s;
                             cOutL[i] += sf * pL;
                             cOutR[i] += sf * pR;
@@ -948,13 +985,13 @@ public:
                     if (needFilter)
                     {
                         for (int i = 0; i < chunk; ++i)
-                            vBuf[i] += v.psg.tick (invSr_, p.psgWave, psgDecCoef) * psgG;
+                            vBuf[i] += v.psg.tick (invSr_, p.psgWave, psgDecCoef, psgNoiseAttCoef_) * psgG;
                     }
                     else
                     {
                         for (int i = 0; i < chunk; ++i)
                         {
-                            const float ps = v.psg.tick (invSr_, p.psgWave, psgDecCoef) * psgG;
+                            const float ps = v.psg.tick (invSr_, p.psgWave, psgDecCoef, psgNoiseAttCoef_) * psgG;
                             cOutL[i] += ps;
                             cOutR[i] += ps;
                         }
@@ -1010,14 +1047,13 @@ private:
 
     double sr_ = 44100.0;
     float  invSr_ = 1.0f / 44100.0f;
+    float  psgNoiseAttCoef_ = PsgVoice::noiseAttackCoefficient (invSr_);
     std::array<VoiceSlot, kMaxVoices> voices_ {};
     uint64_t ageCounter_ = 0;
     float    bendSemis_ = 0.0f, modWheel_ = 0.0f;
     bool     sustainPedal_ = false;
     float    lfoPhase_ = 0.0f, lfoRndVal_ = 0.0f;
-    uint32_t opmLfsr_ = 0x1FFFFu;
-    float    opmNoiseCnt_ = 0.0f;
-    int32_t  opmNoiseSign_ = 1;
+    uint32_t lfoRng_ = 0x1FFFFu;
     ArcadeFx fx_;
     float    outPeakL_ = 0.0f, outPeakR_ = 0.0f;
     int      activeVoices_ = 0;

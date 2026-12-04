@@ -238,8 +238,21 @@ public:
         {
             const int v = (int) std::lround (plainValue);
             if (v <= 0) out = "Off";
-            else { std::snprintf (buf, sizeof (buf), "Ch7:%d", v); out = buf; }
+            else
+            {
+                const float sr = sampleRate() > 8000.0 ? (float) sampleRate() : 44100.0f;
+                const float hz = OpmNoiseClock::phaseStep (v, 1.0f / sr) * sr;
+                std::snprintf (buf, sizeof (buf), "%.2f kHz", (double) (hz * 0.001f));
+                out = buf;
+            }
             return true;
+        }
+        if (index == P_PSG_DECAY)
+        {
+            const float t = PsgVoice::envelopeSeconds (plainValue * 0.01f);
+            if (t >= 1.0f) std::snprintf (buf, sizeof (buf), "%.2f s", (double) t);
+            else           std::snprintf (buf, sizeof (buf), "%.0f ms", (double) (t * 1000.0f));
+            out = buf; return true;
         }
         return false;
     }
@@ -433,7 +446,7 @@ private:
         addParam (choiceParam ("ssg_eg",     "SSG-EG",     { "Off", "Loop", "Alt", "Inv" }, 0));
         addParam (floatParam  ("dac_grit",   "DAC Grit",   0.0f, 100.0f, 0.0f, "%", 0));
         addParam (choiceParam ("psg_wave",   "PSG Wave",   { "Square", "Sub -1", "Sub -2", "Pulse", "Noise" }, 1));
-        addParam (floatParam  ("psg_decay",  "PSG Decay",  0.0f, 100.0f, 35.0f, "%", 0));
+        addParam (floatParam  ("psg_decay",  "PSG Env Time", 0.0f, 100.0f, 35.0f, "", 0));
         addParam (floatParam  ("vel_sens",   "Vel Sens",   0.0f, 100.0f, 55.0f, "%", 0));
         addParam (floatParam  ("porta",      "Glide",      0.0f, 100.0f, 0.0f,  "%", 0));
         addParam (choiceParam ("bend_range", "Bend Rng",   { "0","1","2","3","4","5","6","7","8","9","10","11","12" }, 2));

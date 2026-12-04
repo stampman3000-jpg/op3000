@@ -598,9 +598,9 @@ def build_page3():
 
     # Bottom row tactile vertical faders on Page 3!
     faders_spec = [
-        (56, "opm_noise",  110,  y_bot_f, 44, 132, "fader_op3_gold.png",   65, "OPM NOISE",  "31",   "OFF", False, ARC_GOLD),
+        (56, "opm_noise",  110,  y_bot_f, 44, 132, "fader_op3_gold.png",   65, "OP4 NOISE",  "HIGH", "OFF", False, ARC_GOLD),
         (58, "dac_grit",   404,  y_bot_f, 44, 132, "fader_op3_red.png",    65, "DAC GRIT",   "GRIT", "CLN", False, ARC_RED_HI),
-        (60, "psg_decay",  569,  y_bot_f, 44, 132, "fader_op3_teal.png",   65, "PSG DECAY",  "HOLD", "PERC", False, ARC_TEAL),
+        (60, "psg_decay",  569,  y_bot_f, 44, 132, "fader_op3_teal.png",   65, "PSG TIME",   "LONG", "SHORT", False, ARC_TEAL),
         (16, "delay_send_p3", 1028, y_bot_f, 44, 132, "fader_op3_red.png", 65, "DLY SEND",   "10",   "0",    False, ARC_RED_HI),
         (0,  "volume",     1172, y_bot_f, 52, 138, "fader_op3_master.png", 65, "MASTER VOL", "MAX",  "0",    False, ARC_RED_HI),
     ]
