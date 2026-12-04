@@ -849,95 +849,140 @@ def make_filt_crt_strip(w=476, h=90):
 # 4. HERO 8-FRAME GLOWING VFD / PHOSPHOR CRT ALGORITHM SCHEMATIC!
 # =============================================================================
 def render_alg_frame(alg, w, h, mini=False):
-    """Draw one glowing 1986 VFD/CRT phosphor schematic for Yamaha 4-op FM Algorithm 0..7."""
-    s = 2
-    sw, sh = w * s, h * s
-    im = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-    glow = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(im)
-    gdr = ImageDraw.Draw(glow)
+    """Draw the DSP's four-operator routing in one transparent CRT frame."""
+    # Positions are at the main CRT size. The compact display compresses the graph
+    # into its own lanes while keeping a readable minimum node and arrow size.
+    layouts = (
+        ([(148, 45), (224, 45), (300, 45), (376, 45)], [(0, 1), (1, 2), (2, 3)]),
+        ([(148, 30), (148, 68), (288, 49), (376, 49)], [(0, 2), (1, 2), (2, 3)]),
+        ([(148, 30), (148, 68), (235, 68), (376, 49)], [(0, 3), (1, 2), (2, 3)]),
+        ([(148, 30), (234, 30), (234, 68), (376, 49)], [(0, 1), (1, 3), (2, 3)]),
+        ([(148, 30), (299, 30), (148, 68), (299, 68)], [(0, 1), (2, 3)]),
+        ([(148, 45), (299, 17), (299, 45), (299, 73)], [(0, 1), (0, 2), (0, 3)]),
+        ([(148, 45), (299, 17), (299, 45), (299, 73)], [(0, 1)]),
+        ([(148, 37), (219, 37), (291, 37), (363, 37)], []),
+    )
+    coords, edges = layouts[alg]
+    carriers = (alg == 7, alg >= 4, alg >= 5, True)
+    s = 3
+    overlay = Image.new("RGBA", (w * s, h * s))
+    draw = ImageDraw.Draw(overlay)
+    mint, amber = VFD_MINT, VFD_AMBER
+    coral = (255, 123, 102, 255)
+    glass, ink = (11, 32, 30, 255), (39, 17, 16, 255)
+    half_w, half_h = (12, 6) if mini else (18, 10)
+    sum_r = 5 if mini else 7
+    out_x = w - (23 if mini else 25)
 
-    layouts = {
-        0: ([(0.18, 0.54), (0.39, 0.54), (0.60, 0.54), (0.82, 0.54)], [(0,1),(1,2),(2,3)], "SERIAL 4-STACK"),
-        1: ([(0.20, 0.30), (0.20, 0.76), (0.52, 0.54), (0.82, 0.54)], [(0,2),(1,2),(2,3)], "DUAL MOD STACK"),
-        2: ([(0.22, 0.28), (0.22, 0.76), (0.52, 0.76), (0.82, 0.54)], [(0,3),(1,2),(2,3)], "SPLIT MOD OUT"),
-        3: ([(0.20, 0.30), (0.50, 0.30), (0.50, 0.76), (0.82, 0.54)], [(0,1),(1,3),(2,3)], "CASCADE + MOD"),
-        4: ([(0.26, 0.30), (0.72, 0.30), (0.26, 0.76), (0.72, 0.76)], [(0,1),(2,3)],       "DUAL 2-OP PAIRS"),
-        5: ([(0.22, 0.54), (0.72, 0.22), (0.72, 0.54), (0.72, 0.86)], [(0,1),(0,2),(0,3)], "1 MOD 3 CARRIER"),
-        6: ([(0.22, 0.26), (0.72, 0.26), (0.72, 0.56), (0.72, 0.86)], [(0,1)],             "1 PAIR + 2 SINE"),
-        7: ([(0.20, 0.54), (0.40, 0.54), (0.60, 0.54), (0.80, 0.54)], [],                  "4-OP ADDITIVE"),
-    }
-    coords, edges, desc = layouts[alg]
-    carriers = [alg == 7, alg >= 4, alg >= 5, True]
+    def lane_x(x):
+        legend = 64 if mini else 96
+        return round(legend + (x - 96) * (w - legend) / (476 - 96))
 
-    bw = int(sw * (0.095 if mini else 0.088))
-    bh = int(sh * (0.35  if mini else 0.26))
+    def lane_y(y):
+        return round(y * h / 90)
 
-    def px_pos(nx, ny):
-        x_lo = sw * (0.26 if mini else 0.22)
-        x_hi = sw * 0.90
-        y_lo = sh * 0.14
-        y_hi = sh * 0.88
-        return (x_lo + nx * (x_hi - x_lo), y_lo + ny * (y_hi - y_lo))
+    def xy(point):
+        return tuple(round(value * s) for value in point)
 
-    pts = [px_pos(nx, ny) for nx, ny in coords]
+    def rectangle(box, radius, fill, outline=None):
+        draw.rounded_rectangle(xy(box), radius=radius * s, fill=fill,
+                               outline=outline, width=round(1.25 * s))
 
-    # Left glowing VFD phosphor title readout
-    font_big = load_font(int(sh * (0.35 if mini else 0.25)), bold=True)
-    font_sm  = load_font(int(sh * (0.18 if mini else 0.12)), bold=True)
-    gdr.text((int(sw * 0.03), int(sh * (0.14 if mini else 0.14))), f"ALG {alg}", font=font_big, fill=(92, 242, 204, 140))
-    dr.text((int(sw * 0.03),  int(sh * (0.14 if mini else 0.14))), f"ALG {alg}", font=font_big, fill=VFD_MINT)
+    def label(point, text, size, color, anchor="mm"):
+        draw.text(xy(point), text, font=load_font(size * s), fill=color, anchor=anchor)
+
+    def trace(points, color, arrow=False):
+        draw.line([xy(p) for p in points], fill=color,
+                  width=round((1.4 if mini else 1.8) * s), joint="curve")
+        if not arrow:
+            return
+        x, y = points[-1]
+        prev_x, prev_y = points[-2]
+        dx = (x > prev_x) - (x < prev_x)
+        dy = (y > prev_y) - (y < prev_y)
+        length, half = (4, 2.4) if mini else (6, 3.5)
+        bx, by = x - length * dx, y - length * dy
+        draw.polygon([xy((x, y)), xy((bx - half * dy, by + half * dx)),
+                      xy((bx + half * dy, by - half * dx))], fill=color)
+
+    def junction(x, y, color):
+        draw.ellipse(xy((x - 2, y - 2, x + 2, y + 2)), fill=color)
+
+    def sum_node(x, y, color):
+        draw.ellipse(xy((x - sum_r, y - sum_r, x + sum_r, y + sum_r)),
+                     fill=glass, outline=color, width=s)
+        arm = 2 if mini else 3
+        trace([(x - arm, y), (x + arm, y)], color)
+        trace([(x, y - arm), (x, y + arm)], color)
+
+    label((12 if mini else 17, 24 if mini else 25), f"ALG {alg}", 15 if mini else 21, mint, "lm")
     if not mini:
-        dr.text((int(sw * 0.03), int(sh * 0.50)), desc, font=font_sm, fill=VFD_AMBER)
-        dr.text((int(sw * 0.03), int(sh * 0.72)), "MINT=MOD  RED=OUT", font=font_sm, fill=(132, 182, 174, 240))
+        trace([(96, 13), (96, 77)], (66, 112, 104, 175))
+        rectangle((18, 45, 29, 53), 2, glass, mint)
+        label((36, 49), "MOD", 10, mint, "lm")
+        rectangle((18, 62, 29, 70), 2, coral)
+        label((36, 66), "CARRIER", 10, coral, "lm")
 
-    # Glowing VFD trace paths between operators
-    for a, b in edges:
-        x0, y0 = pts[a]
-        x1, y1 = pts[b]
-        p0 = (x0 + bw * 0.52, y0)
-        p1 = (x1 - bw * 0.52, y1)
-        gdr.line([p0, p1], fill=(92, 242, 204, 150), width=7)
-        dr.line([p0, p1], fill=VFD_MINT, width=3)
+    points = [(lane_x(x), lane_y(y)) for x, y in coords]
+    split_x = lane_x(220)
+    for target, (x, y) in enumerate(points):
+        sources = [points[src] for src, dst in edges if dst == target]
+        if len(sources) == 1:
+            sx, sy = sources[0]
+            trace([(sx + half_w, sy), (split_x, sy), (split_x, y), (x - half_w, y)]
+                  if sy != y else [(sx + half_w, sy), (x - half_w, y)], mint, arrow=True)
+        elif len(sources) == 2:
+            merge_x = lane_x(coords[target][0] - 68)
+            for sx, sy in sources:
+                entry_y = y - sum_r if sy < y else y + sum_r
+                trace([(sx + half_w, sy), (merge_x, sy), (merge_x, entry_y)], mint, arrow=True)
+            trace([(merge_x + sum_r, y), (x - half_w, y)], mint, arrow=True)
+            sum_node(merge_x, y, mint)
+    if alg == 5:
+        junction(split_x, points[0][1], mint)
 
-    # Amber-phosphor Feedback loop arc above OP 1
-    fx, fy = pts[0]
-    fb_top = bh * (0.80 if mini else 0.94)
-    fb_r = [fx - bw * 0.65, fy - fb_top, fx + bw * 0.65, fy - bh * 0.10]
-    gdr.arc(fb_r, 180, 360, fill=(252, 194, 68, 165), width=6)
-    dr.arc(fb_r, 180, 360, fill=VFD_AMBER, width=3)
+    outputs = [pt for pt, carrier in zip(points, carriers) if carrier]
+    if len(outputs) == 1:
+        x, out_y = outputs[0]
+        signal_x = x + half_w
+    else:
+        sum_x = lane_x(395)
+        out_y = lane_y(67) if alg == 7 else (outputs[0][1] + outputs[-1][1]) // 2
+        if alg == 7:
+            trace([(outputs[0][0], out_y), (sum_x - sum_r, out_y)], coral)
+            for x, y in outputs:
+                trace([(x, y + half_h), (x, out_y)], coral)
+                junction(x, out_y, coral)
+        else:
+            bus_x = lane_x(365)
+            trace([(bus_x, outputs[0][1]), (bus_x, outputs[-1][1])], coral)
+            for x, y in outputs:
+                trace([(x + half_w, y), (bus_x, y)], coral)
+            junction(bus_x, out_y, coral)
+            trace([(bus_x, out_y), (sum_x - sum_r, out_y)], coral)
+        sum_node(sum_x, out_y, coral)
+        signal_x = sum_x + sum_r
+    trace([(signal_x, out_y), (out_x - 15, out_y)], coral, arrow=True)
+    rectangle((out_x - 14, out_y - 7, out_x + 14, out_y + 7), 3, ink, coral)
+    label((out_x, out_y), "OUT", 9 if mini else 10, coral)
 
-    # Coral-red glowing OUT bus on far right for all Carriers
-    out_x = int(sw * 0.94)
-    car_ys = []
-    for idx, is_c in enumerate(carriers):
-        if is_c:
-            cx, cy = pts[idx]
-            car_ys.append(cy)
-            gdr.line([(cx + bw * 0.52, cy), (out_x, cy)], fill=(248, 96, 76, 160), width=7)
-            dr.line([(cx + bw * 0.52, cy), (out_x, cy)], fill=VFD_CORAL, width=3)
-    if len(car_ys) > 1:
-        gdr.line([(out_x, min(car_ys)), (out_x, max(car_ys))], fill=(248, 96, 76, 160), width=8)
-        dr.line([(out_x, min(car_ys)), (out_x, max(car_ys))], fill=VFD_CORAL, width=4)
+    x, y = points[0]
+    left, right = x - half_w, x + half_w
+    over_y = y - (12 if mini else 21)
+    bend = 8 if mini else 10
+    trace([(right, y), (right + bend, y), (right + bend, over_y),
+           (left - bend, over_y), (left - bend, y), (left, y)], amber, arrow=True)
+    rectangle((x - 8, over_y - 5, x + 8, over_y + 5), 2, glass)
+    label((x, over_y), "FB", 8 if mini else 9, amber)
 
-    # Glowing VFD Operator Cells
-    font_op = load_font(int(bh * 0.72), bold=True)
-    for idx, (cx, cy) in enumerate(pts):
-        is_c = carriers[idx]
-        col = VFD_CORAL if is_c else VFD_MINT
-        fill_c = (56, 20, 18, 240) if is_c else (12, 46, 42, 240)
-        box = [cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2]
-        gdr.rounded_rectangle([box[0] - 3, box[1] - 3, box[2] + 3, box[3] + 3], radius=8, outline=col, width=5)
-        dr.rounded_rectangle(box, radius=6, fill=fill_c, outline=VFD_AMBER if idx == 0 else col, width=3)
-        lbl = str(idx + 1)
-        bb = dr.textbbox((0, 0), lbl, font=font_op)
-        dr.text((cx - (bb[2] - bb[0]) / 2, cy - (bb[3] - bb[1]) / 2 - 2), lbl, font=font_op, fill=(246, 252, 248, 255))
+    for op, ((x, y), carrier) in enumerate(zip(points, carriers), 1):
+        rectangle((x - half_w, y - half_h, x + half_w, y + half_h), 2 if mini else 3,
+                  coral if carrier else glass, None if carrier else mint)
+        label((x, y - 0.5), str(op), 12 if mini else 17, ink if carrier else mint)
 
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=5))
-    comp = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-    comp.alpha_composite(glow)
-    comp.alpha_composite(im)
-    return comp.resize((w, h), Image.LANCZOS)
+    glow = overlay.filter(ImageFilter.GaussianBlur(1.1 * s))
+    glow.alpha_composite(overlay)
+    return glow.resize((w, h), Image.Resampling.LANCZOS)
 
 
 def make_alg_crt_strip(w, h, mini=False):
