@@ -118,6 +118,15 @@ def make_knob_component_def(strip, frames, w, h, bipolar=False):
     }
 
 
+def control_parameter(index):
+    # Operator envelopes on the skin use the appended time/level views.
+    if 17 <= index < 49:
+        operator, offset = divmod(index - 17, 8)
+        if offset >= 4:
+            return 86 + operator * 4 + offset - 4
+    return index
+
+
 def make_qlink_dict(cols_top_to_bottom):
     slots = [
         [13, 9, 5, 1],
@@ -128,7 +137,7 @@ def make_qlink_dict(cols_top_to_bottom):
     out = {}
     for c in range(4):
         for r in range(4):
-            out[f"Q-Link {slots[c][r]}"] = cols_top_to_bottom[c][r]
+            out[f"Q-Link {slots[c][r]}"] = control_parameter(cols_top_to_bottom[c][r])
     return {f"Q-Link {i}": out[f"Q-Link {i}"] for i in range(1, 17)}
 
 
@@ -218,11 +227,12 @@ def main():
                 make_bounds(lb["x"], lb["y"], lb["w"], lb["h"], focus="No", invalid="Show"),
             ))
         for k in spec.get("knobs", []):
+            param = control_parameter(k["param"])
             comps.append(make_entry(
                 k["id"], knob_type(k),
                 {"version": 1, "handleName": "Data"},
                 make_bounds(k["cx"] - k["w"]/2, k["cy"] - k["h"]/2, k["w"], k["h"], focus="Yes", invalid="Hide"),
-                remap=[{"key": "Data", "value": f"Parameter {k['param']}"}],
+                remap=[{"key": "Data", "value": f"Parameter {param}"}],
             ))
 
         tabs.append({

@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <thread>
@@ -84,8 +85,17 @@ enum ParamIdx : int
     P_FILT_LFO,
     P_STAT_FILT,
 
-    P_COUNT = 86
+    // 86..101: Operator envelope controls in time / level order (AR, D1R, SL, RR).
+    P_OP_ENVELOPE_BASE = 86,
+    P_COUNT = P_OP_ENVELOPE_BASE + 4 * 4
 };
+
+static int rawEnvelopeIndex (int index)
+{
+    if (index < P_OP_ENVELOPE_BASE || index >= P_COUNT) return -1;
+    const int offset = index - P_OP_ENVELOPE_BASE;
+    return P_OP_BASE + (offset / 4) * 8 + 4 + (offset % 4);
+}
 
 class OpArcadePlugin final : public mpc::Plugin
 {
@@ -137,6 +147,8 @@ public:
 
     void parameterChanged (int index, float) override
     {
+        if (index >= P_OP_BASE && index < P_OP_AM_BASE && (index - P_OP_BASE) % 8 >= 4)
+            envelopeDisplayDirty_.store (true, std::memory_order_release);
         if (index == P_CHIP_MODE || index == P_ALG || index == P_VOICE_MODE || index == P_PCB_TONE)
         {
             bumpStatus (P_STAT_INFO);
@@ -148,6 +160,13 @@ public:
 
     bool formatValue (int index, float plainValue, std::string& out) override
     {
+        const int raw = rawEnvelopeIndex (index);
+        if (raw >= 0)
+        {
+            out = std::to_string ((int) param (raw).max - getInt (raw));
+            return true;
+        }
+
         char buf[64];
         if (index == P_STAT_INFO)
         {
@@ -291,7 +310,62 @@ public:
         activeVoicesAtomic_.store (engine_->activeVoices(), std::memory_order_relaxed);
     }
 
+    static AEffect* createVstEffect (audioMasterCallback host)
+    {
+        if (host && host (nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0) return nullptr;
+        auto* effect = mpc::detail::createEffect (new OpArcadePlugin(), host);
+        if (effect)
+        {
+            effect->setParameter = &setHostParameter;
+            effect->getParameter = &getHostParameter;
+            effect->dispatcher = &dispatchHost;
+        }
+        return effect;
+    }
+
 private:
+    // The appended controls are views of the original atomics. The host edits either
+    // index, but only the original index can affect audio or restore a saved value.
+    static void setHostParameter (AEffect* effect, VstInt32 index, float value)
+    {
+        const int raw = rawEnvelopeIndex (index);
+        if (raw >= 0) mpc::detail::setParameter (effect, raw, 1.0f - value);
+        else          mpc::detail::setParameter (effect, index, value);
+    }
+
+    static float getHostParameter (AEffect* effect, VstInt32 index)
+    {
+        const int raw = rawEnvelopeIndex (index);
+        return raw >= 0 ? 1.0f - mpc::detail::getParameter (effect, raw)
+                        : mpc::detail::getParameter (effect, index);
+    }
+
+    static VstIntPtr dispatchHost (AEffect* effect, VstInt32 opcode, VstInt32 index,
+                                   VstIntPtr value, void* ptr, float opt)
+    {
+        auto* plugin = static_cast<OpArcadePlugin*> (mpc::detail::self (effect));
+        if (plugin && ptr)
+        {
+            if (opcode == effGetChunk)
+            {
+                // Save derived entries for hosts that inspect the chunk. On load the
+                // SDK can write these entries in any order and only the raw values matter.
+                for (int i = P_OP_ENVELOPE_BASE; i < P_COUNT; ++i)
+                    plugin->values_[(size_t) i]->store (getHostParameter (effect, i), std::memory_order_relaxed);
+            }
+            if (opcode == effString2Parameter && rawEnvelopeIndex (index) >= 0)
+            {
+                const auto* text = static_cast<const char*> (ptr);
+                char* end = nullptr;
+                const float plain = std::strtof (text, &end);
+                if (end == text || ! std::isfinite (plain)) return 0;
+                setHostParameter (effect, index, plugin->param (index).toNormalised (plain));
+                return 1;
+            }
+        }
+        return mpc::detail::dispatcher (effect, opcode, index, value, ptr, opt);
+    }
+
     void handleMidi (const mpc::MidiEvent& ev, const SynthParams& p)
     {
         if (ev.isNoteOn())
@@ -317,6 +391,7 @@ private:
         }
     }
 
+public:
     SynthParams snapshotParams() const
     {
         SynthParams p;
@@ -385,6 +460,7 @@ private:
         return p;
     }
 
+private:
     void registerAllParams()
     {
         using namespace mpc;
@@ -476,6 +552,18 @@ private:
         addParam (floatParam  ("filt_rel",     "Filt Rel",    0.0f, 100.0f, 35.0f,  "%", 0));
         addParam (floatParam  ("filt_lfo",     "LFO -> Cut",  0.0f, 100.0f, 0.0f,   "%", 0));
         addNonAuto (intParam  ("stat_filt",    "Filt Stat",   0, 999, 0));
+
+        static constexpr const char* ids[] = { "att_time", "dec_time", "sus_level", "rel_time" };
+        static constexpr const char* names[] = { "Atk Time", "Dec Time", "Sus Level", "Rel Time" };
+        for (int i = P_OP_ENVELOPE_BASE; i < P_COUNT; ++i)
+        {
+            const int offset = i - P_OP_ENVELOPE_BASE;
+            const auto op = std::to_string (1 + offset / 4);
+            const auto id = "op" + op + "_" + ids[offset % 4];
+            const auto name = "OP" + op + " " + names[offset % 4];
+            const auto& raw = param (rawEnvelopeIndex (i));
+            addParam (intParam (id.c_str(), name.c_str(), 0, (int) raw.max, (int) (raw.max - raw.def)));
+        }
     }
 
     void registerFactoryPresets()
@@ -485,7 +573,7 @@ private:
         for (int i = 0; i < count; ++i)
         {
             const SynthParams& p = list[i].p;
-            std::vector<float> vals (P_COUNT, 0.0f);
+            std::vector<float> vals (P_OP_ENVELOPE_BASE, 0.0f);
             vals[P_VOLUME]     = p.volume * 100.0f;
             vals[P_CHIP_MODE]  = (float) p.chipMode;
             vals[P_ALG]        = (float) p.alg;
@@ -577,6 +665,9 @@ private:
             tick = 0;
             if (! readyForHost_.load (std::memory_order_acquire)) continue;
 
+            if (envelopeDisplayDirty_.exchange (false, std::memory_order_acq_rel))
+                requestDisplayUpdate();
+
             const int prog = currentProgram();
             if (prog != prevProg)
             {
@@ -617,6 +708,7 @@ private:
     std::unique_ptr<OpArcadeEngine> engine_;
     std::atomic<bool> readyForHost_ { false };
     std::atomic<bool> stopWorker_ { false };
+    std::atomic<bool> envelopeDisplayDirty_ { false };
     std::atomic<int>  meterLAtomic_ { 0 };
     std::atomic<int>  meterRAtomic_ { 0 };
     std::atomic<int>  activeVoicesAtomic_ { 0 };
@@ -626,5 +718,14 @@ private:
 
 } // namespace oparcade
 
-using MpcOpArcadePlugin = oparcade::OpArcadePlugin;
-MPC_PLUGIN_ENTRY (MpcOpArcadePlugin)
+extern "C" MPC_EXPORT AEffect* VSTPluginMain (audioMasterCallback host)
+{
+    return oparcade::OpArcadePlugin::createVstEffect (host);
+}
+
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho (audioMasterCallback host)
+{
+    return VSTPluginMain (host);
+}
+#endif

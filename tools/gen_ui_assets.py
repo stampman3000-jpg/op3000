@@ -485,7 +485,7 @@ def build_page2():
     img = make_op3000_chassis(seed=19862)
     dr = ImageDraw.Draw(img)
 
-    draw_op3000_marquee(img, dr, 46, 22, "4-OP FM OPERATOR MATRIX • DIRECT REGISTERS", width=330)
+    draw_op3000_marquee(img, dr, 46, 22, "4-OP FM OPERATOR MATRIX", width=330)
 
     # Curved-glass mini VFD algorithm tube + silicon status tube (clear of top-right bolt!)
     draw_realistic_crt(img, 496, 18, 366, 56, radius=8, hood=5)

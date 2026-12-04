@@ -14,6 +14,13 @@ echo "== Noise regression probes and WAV renders =="
 clang++ -std=c++17 -O2 -Wall -Wextra "$ROOT/tests/render_noise_audit.cpp" -o "$TMP/render_noise_audit"
 "$TMP/render_noise_audit" "$TMP/noise-audit/after"
 
+if [ -f "$MPC_SDK/framework/mpc_plugin.h" ]; then
+  echo "== Shipped envelope values, preset recall and automation =="
+  clang++ -std=c++17 -O2 -Wall -Wextra -pthread -I "$MPC_SDK/framework" \
+    "$ROOT/tests/test_envelope_compat.cpp" -o "$TMP/test_envelope_compat"
+  "$TMP/test_envelope_compat"
+fi
+
 echo "== 1/3: Dual-Chip Silicon Tuning, FM Bite, PSG & 32-Preset Suite =="
 clang++ -std=c++17 -O3 -Wall -Wextra "$ROOT/tests/test_op_arcade.cpp" -o "$TMP/test_op_arcade"
 "$TMP/test_op_arcade"
