@@ -7,6 +7,10 @@
 - **Envelope knobs turn the usual way.** Turn Attack, Decay or Release up for a longer stage. Turn Sustain up for a louder sustain level. This applies to the touch controls and Screen Mode Q-Links on both operator pages.
 - **Clearer routing.** Mint outlines mark modulators, solid coral marks carriers, and arrows lead to the output. The amber loop shows where operator 1 feeds back into itself.
 
+## Known limitation
+
+- **Coarse only works on the OPM chip.** The operator Coarse control (the YM2151 DT2 ratio) changes the sound in `OPM 2151` mode and in the OPM half of `HYBRID` mode. It does nothing in `OPN2 2612` mode, on the OPN2 half of a hybrid blend, or on the PSG sub-oscillator. This is unchanged from earlier versions.
+
 ## Presets and projects
 
 The 32 factory programs keep their settings. Existing presets and automation retain the original operator envelopes. Noise patches such as Arcade Noise Perc now play the corrected noise sound. [Before and after renders](audit-2026-12.md#v103-noise-results)

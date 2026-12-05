@@ -55,6 +55,8 @@ On the MPC One, the Q-Link button cycles four columns. In Program Mode, the four
 
 Screen Mode follows the active tab or sub-tab. Operator pages use the time and level controls introduced in 1.0.3. Existing projects retain their original automation indices.
 
+**Coarse only works on the OPM chip.** The per-operator Coarse control (the YM2151 DT2 ratio: 1.00, 1.41, 1.57 or 1.73) only changes the sound in `OPM 2151` mode, and in `HYBRID` mode while Chip Blend leaves some of the OPM chip audible. It does nothing in `OPN2 2612` mode, on the OPN2 side of a hybrid blend, or on the PSG sub-oscillator. This is how the real chips work, and it is left as it is.
+
 ## Build & Verify
 ```bash
 bash tools/build_all.sh
