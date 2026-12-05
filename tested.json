@@ -12,5 +12,12 @@
     "device": "MPC One",
     "firmware": "3.10.1",
     "date": "2026-11-21"
+  },
+  {
+    "id": "op3000",
+    "version": "1.0.3",
+    "device": "MPC One",
+    "firmware": "3.10.1.12",
+    "date": "2026-12-05"
   }
 ]
