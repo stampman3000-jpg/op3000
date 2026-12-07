@@ -1170,11 +1170,45 @@ def make_vfd_meter_strip(w=22, h=70, frames=8):
     return strip
 
 
+def make_sounds_tile():
+    """Draw the 270 × 110 tile used by Sounds > Instruments."""
+    w, h = 270, 110
+    img = Image.new("RGBA", (w * SS, h * SS), (26, 25, 27, 255))
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([0, 0, w * SS - 1, h * SS - 1], outline=(68, 62, 66, 255), width=SS)
+    dr.rectangle([0, 0, 5 * SS, h * SS - 1], fill=ARC_RED)
+    for index, color in enumerate((ARC_CREAM_B, ARC_GOLD, ARC_ORANGE, ARC_RED)):
+        y = (22 + index * 2) * SS
+        dr.line([(20 * SS, y), (155 * SS, y)], fill=color, width=2 * SS)
+
+    title_font = ImageFont.load_default(size=35 * SS)
+    sub_font = ImageFont.load_default(size=12 * SS)
+    title_x, title_y = 20 * SS, 34 * SS
+    dr.text((title_x, title_y), "OP", font=title_font, fill=CREAM, stroke_width=1)
+    title_x += round(dr.textlength("OP", font=title_font)) + SS
+    dr.text((title_x, title_y), "3000", font=title_font, fill=ARC_RED_HI, stroke_width=1)
+    dr.text((21 * SS, 78 * SS), "DUAL-CHIP FM", font=sub_font, fill=CREAM)
+
+    draw_realistic_crt(img, 174, 23, 75, 64, radius=7, hood=4)
+    for y, amount, color in ((42, 0.85, VFD_MINT), (66, 1.5, VFD_CORAL)):
+        trace = []
+        for i in range(60):
+            phase = 2 * math.tau * i / 59
+            signal = math.sin(phase + amount * math.sin(2 * phase))
+            trace.append(((182 + i) * SS, round((y - 8 * signal) * SS)))
+        dr.line(trace, fill=color, width=SS + 1, joint="curve")
+    return img.resize((w, h), Image.LANCZOS).convert("RGB")
+
+
 def main():
     os.makedirs(SKIN_DIR, exist_ok=True)
     for f in os.listdir(SKIN_DIR):
         if f.endswith(".png"):
             os.remove(os.path.join(SKIN_DIR, f))
+
+    browser_images = os.path.join(SKIN_DIR, "browser_images")
+    os.makedirs(browser_images, exist_ok=True)
+    make_sounds_tile().save(os.path.join(browser_images, "soundsmode.png"), optimize=True)
 
     print("Rendering OP3000 Page 1 (1986 Arcade Cabinet + Curved-Glass CRT + Knobs & Faders)...")
     bg1, m1 = build_page1()
