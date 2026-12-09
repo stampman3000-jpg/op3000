@@ -1,6 +1,7 @@
 // OP-ARCADE — Dual-Chip Silicon-Accurate YM2151 (OPM) + YM2612 (OPN2) + PSG Hybrid MPC Instrument.
 // Built on the official Akai MPC Plugin Builder SDK (mpc_plugin.h).
 
+#include "../../../bridge/OpArcadeBankLoader.h"
 #include "../../../bridge/OpArcadePresets.h"
 #include "../../../dsp/OpArcadeEngine.h"
 #include "mpc_plugin.h"
@@ -104,6 +105,7 @@ public:
     {
         registerAllParams();
         registerFactoryPresets();
+        registerExpansionPresets();
 
         for (auto& d : uiDirty_) d.store (false, std::memory_order_relaxed);
         setProgram (0);
@@ -122,7 +124,7 @@ public:
         info.name         = "OP3000";
         info.vendor       = "Stampman3000";
         info.uniqueId     = MPC_FOURCC ('O', 'P', 'A', 'R');
-        info.version      = 1003;
+        info.version      = 1004;
         info.isInstrument = true;
         info.numInputs    = 0;
         info.numOutputs   = 2;
@@ -340,20 +342,46 @@ private:
                         : mpc::detail::getParameter (effect, index);
     }
 
+    // MPC's Sounds browser sends effSetProgram right after effSetChunk when loading an .xpl preset.
+    // Guard against that immediate re-pick so the loaded .xpl state is not stomped by a factory program.
+    void noteChunkLoaded()
+    {
+        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds> (
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        lastChunkLoadMs_.store (nowMs, std::memory_order_release);
+    }
+
+    bool shouldIgnorePostChunkSetProgram() const
+    {
+        const int64_t t = lastChunkLoadMs_.load (std::memory_order_acquire);
+        if (t <= 0) return false;
+        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds> (
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        return (nowMs - t) < 500;
+    }
+
     static VstIntPtr dispatchHost (AEffect* effect, VstInt32 opcode, VstInt32 index,
                                    VstIntPtr value, void* ptr, float opt)
     {
         auto* plugin = static_cast<OpArcadePlugin*> (mpc::detail::self (effect));
-        if (plugin && ptr)
+        if (plugin)
         {
-            if (opcode == effGetChunk)
+            if (opcode == effSetChunk && ptr)
+            {
+                const VstIntPtr ok = mpc::detail::dispatcher (effect, opcode, index, value, ptr, opt);
+                if (ok != 0) plugin->noteChunkLoaded();
+                return ok;
+            }
+            if (opcode == effSetProgram && plugin->shouldIgnorePostChunkSetProgram())
+                return 0;
+            if (opcode == effGetChunk && ptr)
             {
                 // Save derived entries for hosts that inspect the chunk. On load the
                 // SDK can write these entries in any order and only the raw values matter.
                 for (int i = P_OP_ENVELOPE_BASE; i < P_COUNT; ++i)
                     plugin->values_[(size_t) i]->store (getHostParameter (effect, i), std::memory_order_relaxed);
             }
-            if (opcode == effString2Parameter && rawEnvelopeIndex (index) >= 0)
+            if (opcode == effString2Parameter && ptr && rawEnvelopeIndex (index) >= 0)
             {
                 const auto* text = static_cast<const char*> (ptr);
                 char* end = nullptr;
@@ -640,6 +668,32 @@ private:
         }
     }
 
+    void registerExpansionPresets()
+    {
+        std::vector<BankParamSpec> specs;
+        specs.reserve (P_OP_ENVELOPE_BASE);
+        for (int i = 0; i < P_OP_ENVELOPE_BASE; ++i)
+        {
+            const auto& p = param (i);
+            specs.push_back ({ p.id, p.min, p.max, p.def, p.automatable });
+        }
+
+        OpArcadeBankLoader loader (P_OP_BASE, P_OP_AM_BASE, std::move (specs));
+        loader.scanStandardLocations (mpc::detail::computePluginFolder());
+
+        for (const auto& bank : loader.banks())
+        {
+            std::vector<const ExpansionPreset*> sorted;
+            sorted.reserve (bank.presets.size());
+            for (const auto& bp : bank.presets) sorted.push_back (&bp);
+            std::stable_sort (sorted.begin(), sorted.end(), [] (const ExpansionPreset* a, const ExpansionPreset* b) {
+                return a->category < b->category;
+            });
+            for (const ExpansionPreset* bp : sorted)
+                addProgram (OpArcadeBankLoader::formatProgramLabel (*bp).c_str(), bp->values);
+        }
+    }
+
     void storeParamQuiet (int idx, float plain)
     {
         if (idx < 0 || idx >= numParams()) return;
@@ -712,6 +766,7 @@ private:
     std::atomic<int>  meterLAtomic_ { 0 };
     std::atomic<int>  meterRAtomic_ { 0 };
     std::atomic<int>  activeVoicesAtomic_ { 0 };
+    std::atomic<int64_t> lastChunkLoadMs_ { 0 };
     std::array<std::atomic<bool>, P_COUNT> uiDirty_ {};
     std::thread worker_;
 };

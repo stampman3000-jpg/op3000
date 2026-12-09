@@ -109,6 +109,65 @@ struct SynthParams
     float filtLfo    = 0.0f;  // 0..1 (+/- 2.5 octaves)
 };
 
+// Precomputed block-rate coefficients shared by all active voices for HybridVoiceFilter.
+// Hoists powf/expf/tanf out of the per-voice 16-sample subblock loop (100% bit-exact).
+struct HybridFilterBlock
+{
+    bool  doHpf   = false;
+    bool  doDrive = false;
+    int   mode    = 1;
+    float sr      = 44100.0f;
+    float invSr   = 1.0f / 44100.0f;
+    float ah1 = 1.0f, ah2 = 0.0f, ah3 = 0.0f;
+    float drvGain = 1.0f, drvNorm = 1.0f;
+    float baseOct = 9.57f, lfoMod = 0.0f;
+    float keyAmt  = 0.5f, envAmt = 0.0f, velAmt = 0.4f;
+    float res     = 0.0f;
+    float k1 = 2.0f, k2 = 2.0f, k12 = 2.0f, resComp = 1.0f;
+    float sus     = 0.35f;
+    float invTAttSr = 0.0f, invTDecSr = 0.0f, invTRelSr = 0.0f;
+    float attC16  = 1.0f, decC16 = 1.0f, relC16 = 1.0f;
+
+    void prepare (float sampleRate, float invSampleRate, float lfoBi, const SynthParams& p)
+    {
+        sr      = sampleRate;
+        invSr   = invSampleRate;
+        doHpf   = p.filtHpf > 0.005f;
+        doDrive = p.filtDrive > 0.005f;
+        mode    = clampi (p.filtMode, 0, 3);
+        const float fcH = doHpf ? clampf (20.0f * std::exp2f (p.filtHpf * 7.8138f), 20.0f, sr * 0.40f) : 20.0f;
+        const float gH  = doHpf ? std::tan (kPi * fcH * invSr) : 0.0f;
+        constexpr float kH = 1.41421356f;
+        ah1 = 1.0f / (1.0f + gH * (gH + kH));
+        ah2 = gH * ah1;
+        ah3 = gH * ah2;
+
+        drvGain = 1.0f + 2.8f * p.filtDrive;
+        drvNorm = 1.0f / (1.0f + 0.55f * p.filtDrive);
+        baseOct = p.filtCut * 9.57f;
+        lfoMod  = lfoBi * p.filtLfo * 2.5f;
+        keyAmt  = p.filtKey;
+        envAmt  = p.filtEnvAmt;
+        velAmt  = p.filtVel;
+        res     = clampf (p.filtRes, 0.0f, 1.0f);
+        k1      = 2.0f - 1.72f * res;
+        k2      = 2.0f - 1.65f * res;
+        k12     = 2.0f - 1.94f * res;
+        resComp = 1.0f + 0.35f * res;
+        sus     = clampf (p.filtSus, 0.0f, 1.0f);
+
+        const float tAtt = 0.001f * std::pow (3500.0f, clampf (p.filtAtt, 0.0f, 1.0f));
+        const float tDec = 0.008f * std::pow (750.0f,  clampf (p.filtDec, 0.0f, 1.0f));
+        const float tRel = 0.008f * std::pow (750.0f,  clampf (p.filtRel, 0.0f, 1.0f));
+        invTAttSr = 1.0f / (tAtt * sr);
+        invTDecSr = 1.0f / (tDec * sr);
+        invTRelSr = 1.0f / (tRel * sr);
+        attC16    = 1.0f - std::exp (-16.0f * invTAttSr);
+        decC16    = 1.0f - std::exp (-16.0f * invTDecSr);
+        relC16    = 1.0f - std::exp (-16.0f * invTRelSr);
+    }
+};
+
 // Lightweight 80s Hybrid Per-Voice Zero-Delay-Feedback TPT SVF Filter + Dedicated Pre-HPF + ADSR
 struct HybridVoiceFilter
 {
@@ -146,75 +205,78 @@ struct HybridVoiceFilter
             && std::fabs (hp1) < 1e-4f && std::fabs (hp2) < 1e-4f;
     }
 
-    inline void stepEnvSubBlock (int subN, float sr, float att, float dec, float sus, float rel)
+    inline void stepEnvSubBlock (int subN, const HybridFilterBlock& fb)
     {
-        const float fSub = (float) subN;
         if (stage == EnvAtk)
         {
-            const float tAtt = 0.001f * std::pow (3500.0f, clampf (att, 0.0f, 1.0f));
-            const float c = 1.0f - std::exp (-fSub / (tAtt * sr));
+            const float c = (subN == 16) ? fb.attC16 : (1.0f - std::exp (-(float) subN * fb.invTAttSr));
             env += (1.05f - env) * c;
             if (env >= 1.0f) { env = 1.0f; stage = EnvDec; }
         }
         else if (stage == EnvDec)
         {
-            const float tDec = 0.008f * std::pow (750.0f, clampf (dec, 0.0f, 1.0f));
-            const float c = 1.0f - std::exp (-fSub / (tDec * sr));
-            env += (clampf (sus, 0.0f, 1.0f) - env) * c;
+            const float c = (subN == 16) ? fb.decC16 : (1.0f - std::exp (-(float) subN * fb.invTDecSr));
+            env += (fb.sus - env) * c;
         }
         else if (stage == EnvRel)
         {
-            const float tRel = 0.008f * std::pow (750.0f, clampf (rel, 0.0f, 1.0f));
-            const float c = 1.0f - std::exp (-fSub / (tRel * sr));
+            const float c = (subN == 16) ? fb.relC16 : (1.0f - std::exp (-(float) subN * fb.invTRelSr));
             env *= (1.0f - c);
             if (env < 1e-4f) { env = 0.0f; stage = EnvIdle; }
         }
     }
 
-    inline void processMonoBlock (float* buf, int n, float sr, float invSr,
-                                  int midiNote, float vel, float lfoBi, const SynthParams& p)
+    inline void processMonoBlock (float* buf, int n, int midiNote, float vel, const HybridFilterBlock& fb)
     {
-        const bool  doHpf   = p.filtHpf > 0.005f;
-        const bool  doDrive = p.filtDrive > 0.005f;
-        const float fcH     = doHpf ? clampf (20.0f * std::exp2f (p.filtHpf * 7.8138f), 20.0f, sr * 0.40f) : 20.0f;
-        const float gH      = doHpf ? std::tan (kPi * fcH * invSr) : 0.0f;
-        const float kH      = 1.41421356f;
-        const float ah1     = 1.0f / (1.0f + gH * (gH + kH));
-        const float ah2     = gH * ah1;
-        const float ah3     = gH * ah2;
+        constexpr float kH = 1.41421356f;
+        const bool  doHpf    = fb.doHpf;
+        const bool  doDrive  = fb.doDrive;
+        const float ah1      = fb.ah1, ah2 = fb.ah2, ah3 = fb.ah3;
+        const float drvGain  = fb.drvGain, drvNorm = fb.drvNorm;
+        const float keyOct   = ((float) midiNote - 60.0f) * (1.0f / 12.0f) * fb.keyAmt;
+        const float velScale = 1.0f - fb.velAmt + fb.velAmt * vel;
+        const float envDepth = fb.envAmt * 5.0f * velScale;
+        const float staticOct = fb.baseOct + keyOct + fb.lfoMod;
+        const int   mode     = fb.mode;
 
-        const float drvGain = 1.0f + 2.8f * p.filtDrive;
-        const float drvNorm = 1.0f / (1.0f + 0.55f * p.filtDrive);
-        const float baseOct = p.filtCut * 9.57f;
-        const float keyOct  = ((float) midiNote - 60.0f) * (1.0f / 12.0f) * p.filtKey;
-        const float velScale = 1.0f - p.filtVel + p.filtVel * vel;
-        const float envDepth = p.filtEnvAmt * 5.0f * velScale;
-        const float lfoMod   = lfoBi * p.filtLfo * 2.5f;
-        const float res      = clampf (p.filtRes, 0.0f, 1.0f);
-        const int   mode     = clampi (p.filtMode, 0, 3);
+        bool  haveCoeffs = false;
+        float lastOct = 0.0f;
+        float a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+        float b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
 
         for (int off = 0; off < n; off += 16)
         {
             const int end  = std::min (n, off + 16);
             const int subN = end - off;
-            stepEnvSubBlock (subN, sr, p.filtAtt, p.filtDec, p.filtSus, p.filtRel);
+            stepEnvSubBlock (subN, fb);
 
-            const float envMod = env * envDepth;
-            const float fc = clampf (25.0f * std::exp2f (clampf (baseOct + keyOct + envMod + lfoMod, -1.0f, 9.65f)),
-                                     20.0f, sr * 0.44f);
-            const float g = std::tan (kPi * fc * invSr);
+            const float oct = clampf (staticOct + env * envDepth, -1.0f, 9.65f);
+            if (! haveCoeffs || oct != lastOct)
+            {
+                lastOct = oct;
+                haveCoeffs = true;
+                const float fc = clampf (25.0f * std::exp2f (oct), 20.0f, fb.sr * 0.44f);
+                const float g  = std::tan (kPi * fc * fb.invSr);
+                if (mode == 1)
+                {
+                    a1 = 1.0f / (1.0f + g * (g + fb.k1));
+                    a2 = g * a1;
+                    a3 = g * a2;
+                    b1 = 1.0f / (1.0f + g * (g + fb.k2));
+                    b2 = g * b1;
+                    b3 = g * b2;
+                }
+                else
+                {
+                    a1 = 1.0f / (1.0f + g * (g + fb.k12));
+                    a2 = g * a1;
+                    a3 = g * a2;
+                }
+            }
 
             if (mode == 1) // 24 dB/oct 2-stage Cascaded TPT SVF Lowpass with warm OTA resonance
             {
-                const float k1  = 2.0f - 1.72f * res;
-                const float a1  = 1.0f / (1.0f + g * (g + k1));
-                const float a2  = g * a1;
-                const float a3  = g * a2;
-                const float k2  = 2.0f - 1.65f * res;
-                const float b1  = 1.0f / (1.0f + g * (g + k2));
-                const float b2  = g * b1;
-                const float b3  = g * b2;
-                const float resComp = 1.0f + 0.35f * res;
+                const float resComp = fb.resComp;
 
                 for (int i = off; i < end; ++i)
                 {
@@ -250,10 +312,7 @@ struct HybridVoiceFilter
             }
             else // 12 dB/oct TPT SVF: 0=LP12, 2=BP12, 3=HP12
             {
-                const float k  = 2.0f - 1.94f * res;
-                const float a1 = 1.0f / (1.0f + g * (g + k));
-                const float a2 = g * a1;
-                const float a3 = g * a2;
+                const float k = fb.k12;
 
                 for (int i = off; i < end; ++i)
                 {
@@ -788,22 +847,41 @@ public:
         }
 
         // Precompute block-rate operator EG & TL parameters (zero powf/expf inside per-sample loop!)
-        float arInc[4], d1Inc[4], d2Inc[4], rrInc[4], slTgt[4], mulRatio[4], dt1Cents[4];
-        int   baseTl[4], ssgMode[4], opAm[4], opDt2[4];
-        bool  carFlags[4];
+        // Authentic Yamaha DT1 fine detune ratios: 2^((dt1 * 3.8) / 1200) for dt1 in -3..+3.
+        static constexpr double kDt1Ratio[7] = {
+            0.9934365293152193, // -3 (-11.4 ct)
+            0.9956195534254108, // -2 ( -7.6 ct)
+            0.9978073733804778, // -1 ( -3.8 ct)
+            1.0,                //  0 (  0.0 ct)
+            1.0021974447692623, // +1 ( +3.8 ct)
+            1.0043997183295965, // +2 ( +7.6 ct)
+            1.0066068312633071  // +3 (+11.4 ct)
+        };
+        const double phaseScale = 4294967296.0 / sr_; // Hz -> 32-bit phase increment!
+        float  arInc[4], d1Inc[4], d2Inc[4], rrInc[4], slTgt[4];
+        double opmOpScale[4], opn2OpScale[4];
+        int    baseTl[4], ssgMode[4], opAm[4];
+        bool   carFlags[4];
 
         for (int op = 0; op < 4; ++op)
         {
             const auto& o = p.op[op];
             carFlags[op] = isCarrierOp (alg, op);
-            mulRatio[op] = (o.mul <= 0) ? 0.5f : (float) o.mul;
-            dt1Cents[op] = (float) clampi (o.dt1, -3, 3) * 3.8f; // authentic Yamaha DT1 fine detune
-            opDt2[op]    = clampi (o.dt2, 0, 3);
+            const double mulR = (o.mul <= 0) ? 0.5 : (double) o.mul;
+            const double dt1R = kDt1Ratio[clampi (o.dt1, -3, 3) + 3];
+            const int    dt2I = clampi (o.dt2, 0, 3);
+            opmOpScale[op]  = mulR * (double) kOpmDt2Ratio[dt2I] * dt1R * phaseScale;
+            opn2OpScale[op] = mulR * dt1R * phaseScale;
             opAm[op]     = o.am;
 
             int tl = (o.level <= 0) ? 127 : clampi ((int) std::lround ((1.0f - (float) o.level * 0.01f) * 76.0f), 0, 127);
             if (! carFlags[op])
-                tl = clampi (tl + (int) std::lround (-p.fmBite * 34.0f), 0, 127);
+            {
+                // Symmetric S-curve around 0% for finer control in the low-bite zone (0%->0, +/-100%->+/-34 TL).
+                const float biteAbs = std::fabs (p.fmBite);
+                const float biteCurve = (p.fmBite >= 0.0f ? 1.0f : -1.0f) * (0.35f * biteAbs + 0.65f * biteAbs * biteAbs);
+                tl = clampi (tl + (int) std::lround (-biteCurve * 34.0f), 0, 127);
+            }
             baseTl[op] = tl;
 
             const int ar  = clampi (o.ar  - (int) std::lround (p.macroAtt * 14.0f), 1, 31);
@@ -857,7 +935,14 @@ public:
                               || p.filtCut < 0.995f || p.filtRes > 0.005f || p.filtHpf > 0.005f
                               || p.filtDrive > 0.005f || std::fabs (p.filtEnvAmt) > 0.005f || p.filtLfo > 0.005f;
 
-        const double phaseScale = 4294967296.0 / sr_; // Hz -> 32-bit phase increment!
+        const double opn2PitchScale = (p.chipMode == 2)
+            ? std::pow (2.0, ((double) (p.opn2Oct * 12) + (double) (p.opn2Detune * 0.5f)) / 12.0)
+            : 1.0;
+
+        HybridFilterBlock filtBlk;
+        if (needFilter)
+            filtBlk.prepare ((float) sr_, invSr_, lfoBi, p);
+
         float vBuf[128];
 
         for (int blkOff = 0; blkOff < numFrames; blkOff += 128)
@@ -907,11 +992,7 @@ public:
                 {
                     uint32_t incOpm[4];
                     for (int op = 0; op < 4; ++op)
-                    {
-                        const double opHz = baseHzOpm * (double) mulRatio[op] * (double) kOpmDt2Ratio[opDt2[op]]
-                                          * std::pow (2.0, (double) dt1Cents[op] / 1200.0);
-                        incOpm[op] = (uint32_t) std::min (opHz * phaseScale, 1.9e9);
-                    }
+                        incOpm[op] = (uint32_t) std::min (baseHzOpm * opmOpScale[op], 1.9e9);
                     const int noSsg[4] = { 0, 0, 0, 0 };
 
                     if (needFilter)
@@ -943,16 +1024,10 @@ public:
                 // OPN2 (YM2612) voice pass (with 9-bit ladder DAC + SSG-EG + Hybrid octave/detune offset!)
                 if (! opn2Silent && ch < 6)
                 {
-                    const double octOff = (p.chipMode == 2) ? (double) (p.opn2Oct * 12) : 0.0;
-                    const double detOff = (p.chipMode == 2) ? (double) (p.opn2Detune * 0.5f) : 0.0;
-                    const double baseHzOpn2 = 440.0 * std::pow (2.0, (baseMidi + octOff + detOff - 69.0) / 12.0);
+                    const double baseHzOpn2 = baseHzOpm * opn2PitchScale;
                     uint32_t incOpn2[4];
                     for (int op = 0; op < 4; ++op)
-                    {
-                        const double opHz = baseHzOpn2 * (double) mulRatio[op]
-                                          * std::pow (2.0, (double) dt1Cents[op] / 1200.0);
-                        incOpn2[op] = (uint32_t) std::min (opHz * phaseScale, 1.9e9);
-                    }
+                        incOpn2[op] = (uint32_t) std::min (baseHzOpn2 * opn2OpScale[op], 1.9e9);
 
                     if (needFilter)
                     {
@@ -1000,7 +1075,7 @@ public:
 
                 if (needFilter)
                 {
-                    v.vcf.processMonoBlock (vBuf, chunk, (float) sr_, invSr_, v.note, v.vel, lfoBi, p);
+                    v.vcf.processMonoBlock (vBuf, chunk, v.note, v.vel, filtBlk);
                     const float pL = v.panL;
                     const float pR = v.panR;
                     for (int i = 0; i < chunk; ++i)

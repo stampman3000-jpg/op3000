@@ -217,25 +217,49 @@ struct YmOpState
     }
 };
 
+// Precomputed per-second EG rate tables for Yamaha 5-bit rate (0..31):
+//   decay[r]  = 1023.0 / max(0.0008, 42.0 * 2^(-r/4))  for r=1..30, 0 at 0, 920700 at 31.
+//   attack[r] =   55.0 / max(0.0005,  4.2 * 2^(-r/4))  for r=1..30, 0 at 0,  15000 at 31.
+// Eliminates 16 powf() calls per block with identical float results.
+static constexpr float kYmDecayRatePerSec[32] = {
+    0.0f,
+    28.9672585f,   34.4480782f,   40.9659157f,   48.7142868f,
+    57.9345169f,   68.8961563f,   81.9318314f,   97.4285736f,
+    115.869034f,   137.792313f,   163.863663f,   194.857147f,
+    231.738068f,   275.584625f,   327.727325f,   389.714294f,
+    463.476135f,   551.169250f,   655.454651f,   779.428589f,
+    926.952271f,   1102.33850f,   1310.90930f,   1558.85718f,
+    1853.90454f,   2204.67700f,   2621.81860f,   3117.71436f,
+    3707.80908f,   4409.35400f,   920700.0f
+};
+
+static constexpr float kYmAttackRatePerSec[32] = {
+    0.0f,
+    15.5737944f,   18.5204716f,   22.0246849f,   26.1904755f,
+    31.1475887f,   37.0409431f,   44.0493698f,   52.3809509f,
+    62.2951775f,   74.0818863f,   88.0987396f,   104.761902f,
+    124.590355f,   148.163773f,   176.197479f,   209.523804f,
+    249.180710f,   296.327545f,   352.394958f,   419.047607f,
+    498.361420f,   592.655090f,   704.789917f,   838.095215f,
+    996.722839f,   1185.31018f,   1409.57983f,   1676.19043f,
+    1993.44568f,   2370.62036f,   15000.0f
+};
+
 // Convert Yamaha 5-bit rate (0..31, after KS) to per-sample 10-bit EG attenuation increment @ sr.
 // Calibrated directly against Yamaha YM2151/YM2612 hardware EG timing table:
 //   rate 31 -> ~0.8 ms full sweep; rate 20 -> ~45 ms; rate 12 -> ~550 ms; rate 6 -> ~3.5 s; rate 0 -> hold.
 inline float ymRateToDecayInc (int rate0to31, float invSr)
 {
     if (rate0to31 <= 0) return 0.0f;
-    if (rate0to31 >= 31) return 1023.0f * 900.0f * invSr;
-    // Exact Yamaha 2^(rate/4) geometric progression: every +4 rate doubles speed!
-    const float secsFull = 42.0f * std::pow (2.0f, -(float) rate0to31 * 0.25f);
-    return (1023.0f / std::max (0.0008f, secsFull)) * invSr;
+    if (rate0to31 >= 31) return kYmDecayRatePerSec[31] * invSr;
+    return kYmDecayRatePerSec[rate0to31] * invSr;
 }
 
 inline float ymRateToAttackScale (int ar0to31, float invSr)
 {
     if (ar0to31 <= 0) return 0.0f;
-    if (ar0to31 >= 31) return 15000.0f * invSr;
-    // Calibrated to real YM2151/YM2612 attack times: AR=20 ~15ms, AR=15 ~90ms, AR=10 ~380ms.
-    const float secsFull = 4.2f * std::pow (2.0f, -(float) ar0to31 * 0.25f);
-    return (55.0f / std::max (0.0005f, secsFull)) * invSr;
+    if (ar0to31 >= 31) return kYmAttackRatePerSec[31] * invSr;
+    return kYmAttackRatePerSec[ar0to31] * invSr;
 }
 
 struct Ym4OpVoice

@@ -19,6 +19,11 @@ if [ -f "$MPC_SDK/framework/mpc_plugin.h" ]; then
   clang++ -std=c++17 -O2 -Wall -Wextra -pthread -I "$MPC_SDK/framework" \
     "$ROOT/tests/test_envelope_compat.cpp" -o "$TMP/test_envelope_compat"
   "$TMP/test_envelope_compat"
+
+  echo "== Expansion bank loader and post-chunk guard =="
+  clang++ -std=c++17 -O2 -Wall -Wextra -pthread -I "$MPC_SDK/framework" \
+    "$ROOT/tests/test_bank_loader.cpp" -o "$TMP/test_bank_loader"
+  "$TMP/test_bank_loader"
 fi
 
 echo "== 1/3: Dual-Chip Silicon Tuning, FM Bite, PSG & 32-Preset Suite =="
