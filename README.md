@@ -9,13 +9,22 @@
 
 Licensed under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-## What's new in 1.0.3
+## What's new in 1.0.4
 
-- OPM noise plays on every OPM voice. PSG noise starts smoothly and fades while you hold a pad, so percussion can ring out naturally.
-- Turn operator Attack, Decay and Release up for more time. Turn Sustain up for more level.
-- The algorithm display now uses arrows, filled output operators and a marked feedback loop.
+- **Expansion preset banks (`bridge/OpArcadeBankLoader.h`):** Drop `.json` expansion packs into `<drive>/MPC Documents/OP3000 Banks/` (persists across plugin updates) or `<plugin folder>/Content/banks/` to append extra presets after the 32 factory presets, grouped by category (`Bass:`, `Lead:`, `Pad:`, `Misc:`, etc.). Includes a post-chunk `effSetProgram` guard so MPC's Sounds browser does not overwrite loaded user or expansion patches.
+- **Bit-exact CPU wins:** Precomputed 32-entry Yamaha EG rate tables, 7-entry `DT1` fine-detune ratio table, hoisted `opn2PitchScale`, and block-rate `HybridVoiceFilter` envelope/HPF coefficients with sub-block cutoff caching (zero sound change on the FM/filter core, ~12–52% faster on desktop benchmarks).
+- **Finer low-bite FM Bite curve:** `FM Bite` now uses a symmetric S-curve around `0%` (`sign(x) * (0.35*|x| + 0.65*x²) * 34 TL`), giving smoother control in the low-bite zone while keeping `0%` and `±100%` endpoints unchanged.
+- **Sounds-tab tile:** Includes `Plugin Skins/browser_images/soundsmode.png` for the MPC Sounds browser.
 
-Existing presets and recorded automation keep their envelope settings. Patches that use OPM or PSG Noise get the corrected noise sound. [Release notes](docs/release-1.0.3.md)
+**Compatibility:** All `1.0.0`–`1.0.3` saved projects, automation lanes, UID (`OPAR`), parameter order, and the 32 factory preset slots remain compatible. Patches and projects with `FM Bite` at `0%` or `±100%` sound identical; patches using intermediate non-zero `FM Bite` values (such as `+5%..+28%`) sound slightly gentler under the new low-bite curve. See [CHANGELOG.md](CHANGELOG.md).
+
+## Expansion Packs
+
+To install an OP3000 expansion pack (`.json`):
+
+1. Copy the pack `.json` file (or a folder of `.json` files) to **`MPC Documents/OP3000 Banks/`** on your MPC storage drive (SD card, internal drive, or NVMe). This folder sits outside the plugin directory so packs survive plugin upgrades. You can also place packs inside `<plugin folder>/Content/banks/`.
+2. **Reload the plugin** (load a fresh OP3000 instance, reload the project, or restart `acvs`) after adding or editing pack files — OP3000 scans expansion folders once when an instance is created, never on the audio thread.
+3. Expansion presets appear directly after the 32 factory presets, grouped by category (`Cat: Name`). Only free factory presets ship in the release zips.
 
 ## Highlights
 - **Dual-Chip Yamaha FM Core (`dsp/YamahaSiliconFm.h`)**:
@@ -62,6 +71,6 @@ Screen Mode follows the active tab or sub-tab. Operator pages use the time and l
 bash tools/build_all.sh
 bash tools/run_tests.sh
 ```
-The combined archive is `dist/op3000-1.0.3-mpc.zip`. The release notes list the per-architecture archives and the Docker build commands. [Release build details](docs/release-1.0.3.md#build-details)
+The combined archive is `dist/op3000-1.0.4-mpc.zip`. Per-architecture catalogue zips (`OP3000-1.0.4-mpc-armv7.zip` and `OP3000-1.0.4-mpc-aarch64.zip`) are built and validated by `tools/ci_release_check.py`. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ☕ If this saves you time, you can [buy me a coffee](https://paypal.me/johnnybarter1).

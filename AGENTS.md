@@ -8,11 +8,12 @@ OP3000 is a public MPC instrument. UID `OPAR`, vendor Stampman3000, MIT. It is a
 
 - `dsp/YamahaSiliconFm.h` — FM core (logsin and exp tables, envelopes, the eight algorithms).
 - `dsp/OpArcadeEngine.h` — PSG, PCB tone, chorus, delay, and the per-voice filter.
-- `bridge/OpArcadePresets.h` — the factory presets.
-- `plugins/op_arcade/` — the SDK project. `plugin.json` is the identity: UID `OPAR`, version `1.0.1`, and the arm32 and arm64 filenames.
-- `tools/gen_ui_assets.py`, `gen_skins.py`, `render_preview.py` — artwork. `tools/build_all.sh` and `tools/run_tests.sh` are the commands that are actually in the repo.
-- `tests/test_op_arcade.cpp`, `tests/bench_op_arcade.cpp` — the DSP check and the CPU bench.
-- `screenshots/`, `docs/previews/`, `tested.json`, `LICENSE`, `NOTICE.md`.
+- `bridge/OpArcadePresets.h` — the 32 factory presets.
+- `bridge/OpArcadeBankLoader.h` — JSON expansion bank loader (`Content/banks/` and `<drive>/MPC Documents/OP3000 Banks/`).
+- `plugins/op_arcade/` — the SDK project. `plugin.json` is the identity: UID `OPAR`, version `1.0.4`, and the arm32 and arm64 filenames.
+- `tools/gen_ui_assets.py`, `gen_skins.py`, `render_preview.py` — artwork. `tools/build_all.sh`, `tools/run_tests.sh`, and `tools/ci_release_check.py` are the build/test/release scripts.
+- `tests/test_op_arcade.cpp`, `tests/bench_op_arcade.cpp`, `tests/test_envelope_compat.cpp`, `tests/test_bank_loader.cpp`, `tests/test_qlinks.py`, `tests/render_noise_audit.cpp` — DSP, CPU bench, envelope/chunk compat, bank loader, Q-Link, and noise checks.
+- `screenshots/`, `docs/previews/`, `tested.json`, `CHANGELOG.md`, `LICENSE`, `NOTICE.md`.
 
 ## Build and test
 
@@ -41,9 +42,10 @@ bash tools/run_tests.sh
 
 ## Release
 
-Tags `v1.0.0` and `v1.0.1` are already published. `plugin.json` says `1.0.1`.
+Tags `v1.0.0`, `v1.0.1`, and `v1.0.3` are already published. `plugin.json` says `1.0.4`.
 
-- Build both arm32 and arm64 with `tools/build_all.sh`. Do not commit `dist/`, `build/`, `build_tests/`, `*.zip`, `*.so`, or `*.dylib`.
+- Build both arm32 and arm64 with `tools/build_all.sh`, plus per-arch catalogue zips via `tools/ci_release_check.py`. Do not commit `dist/`, `build/`, `build_tests/`, `*.zip`, `*.so`, or `*.dylib`.
+- Never ship paid expansion packs inside the free release zips or commit them to the repo. Only free factory content ships.
 - Never delete, replace, or re-upload a published release zip. A fix is a new version beside the old one, tagged on the commit that built it.
 - A catalogue listing also follows the shared rules: full public source, documented build flags, and Gen2 registered in `pluginList-arm-64bit`.
 - This repo is public. No home address, no personal email, no private files. Commits are `Stampman3000 <stampman3000@gmail.com>`. Do not rewrite history.
