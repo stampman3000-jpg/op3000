@@ -9,22 +9,44 @@
 
 Licensed under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-## What's new in 1.0.4
+## What's new in 1.1.0
 
-- **Expansion preset banks (`bridge/OpArcadeBankLoader.h`):** Drop `.json` expansion packs into `<drive>/MPC Documents/OP3000 Banks/` (persists across plugin updates) or `<plugin folder>/Content/banks/` to append extra presets after the 32 factory presets, grouped by category (`Bass:`, `Lead:`, `Pad:`, `Misc:`, etc.). Includes a post-chunk `effSetProgram` guard so MPC's Sounds browser does not overwrite loaded user or expansion patches.
-- **Bit-exact CPU wins:** Precomputed 32-entry Yamaha EG rate tables, 7-entry `DT1` fine-detune ratio table, hoisted `opn2PitchScale`, and block-rate `HybridVoiceFilter` envelope/HPF coefficients with sub-block cutoff caching (zero sound change on the FM/filter core, ~12–52% faster on desktop benchmarks).
-- **Finer low-bite FM Bite curve:** `FM Bite` now uses a symmetric S-curve around `0%` (`sign(x) * (0.35*|x| + 0.65*x²) * 34 TL`), giving smoother control in the low-bite zone while keeping `0%` and `±100%` endpoints unchanged.
-- **Sounds-tab tile:** Includes `Plugin Skins/browser_images/soundsmode.png` for the MPC Sounds browser.
+- **MPC Plugin Builder SDK 1.2 & MPC Desktop (macOS):** Built with Akai MPC Plugin Builder SDK 1.2 for standalone ARMv7 (`file32`), standalone AArch64 (`file64`), Apple Silicon (`macOS-arm64`), and Intel Mac (`macOS-intel64`). Adds dedicated desktop layouts (`GUI-Popout.json` with 5 tabbed pages covering all 81 playable parameters and `GUI-ProgramEdit.json` with 14 front-panel controls).
+- **MPC Factory `.xpl` Preset Bank:** Replaces the 32 built-in VST programs and runtime JSON scans with 32 portable `.xpl` Factory presets (`001-Factory-...` through `032-Factory-...`) built from `plugins/op_arcade/presets/presets.json`. Startup sound remains *Outrun-ish Brass*.
+- **Offline JSON-to-XPL Bank Converter (`tools/convert_banks.py`):** Converts legacy JSON expansion packs, pack folders, or `OP3000 Banks/` roots into portable `.xpl` files numbered from `100` so Factory presets stay first.
+- **Track Edit Icon & Touch UI Cleanup:** Adds the round 64 × 64 `Plugin Skins/browser_images/trackedit.png` icon alongside the 270 × 110 `soundsmode.png` tile, enlarges status labels to 22 px, and widens vertical faders to 48 px for reliable touch targeting while preserving the 1986 arcade CRT look and all Q-Link maps.
 
-**Compatibility:** All `1.0.0`–`1.0.3` saved projects, automation lanes, UID (`OPAR`), parameter order, and the 32 factory preset slots remain compatible. Patches and projects with `FM Bite` at `0%` or `±100%` sound identical; patches using intermediate non-zero `FM Bite` values (such as `+5%..+28%`) sound slightly gentler under the new low-bite curve. See [CHANGELOG.md](CHANGELOG.md).
+**Compatibility:** UID (`OPAR`), all 102 parameter IDs, indices, ranges, defaults, reversed operator envelope views (`86..101`), and the DSP core are unchanged from `1.0.4`. Projects saved with a full state chunk still recall their sound identically; a project that saved only an old VST program number cannot recall the removed built-in program list. See [CHANGELOG.md](CHANGELOG.md).
 
-## Expansion Packs
+## Converting JSON Expansion Banks
 
-To install an OP3000 expansion pack (`.json`):
+OP3000 1.1.0 uses MPC's native `.xpl` preset files in `<plugin folder>/Presets/` instead of scanning JSON folders at load time. If you used JSON expansion packs with 1.0.4:
 
-1. Copy the pack `.json` file (or a folder of `.json` files) to **`MPC Documents/OP3000 Banks/`** on your MPC storage drive (SD card, internal drive, or NVMe). This folder sits outside the plugin directory so packs survive plugin upgrades. You can also place packs inside `<plugin folder>/Content/banks/`.
-2. **Reload the plugin** (load a fresh OP3000 instance, reload the project, or restart `acvs`) after adding or editing pack files — OP3000 scans expansion folders once when an instance is created, never on the audio thread.
-3. Expansion presets appear directly after the 32 factory presets, grouped by category (`Cat: Name`). Only free factory presets ship in the release zips.
+1. **Keep a backup** of your original `.json` packs (for example in `MPC Documents/OP3000 Banks/`).
+2. **Convert them offline** with `tools/convert_banks.py` (with `MPC_SDK` set to MPC Plugin Builder SDK 1.2 and a native OP3000 build ready):
+   ```bash
+   # Point at your whole banks root (each subfolder or pack JSON keeps its own pack name):
+   MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2 python3 tools/convert_banks.py \
+     "/path/to/MPC Documents/OP3000 Banks" --out /tmp/op3000-converted-xpl
+
+   # Or point at a single pack folder or pack JSON file (the folder/pack keeps its own name):
+   MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2 python3 tools/convert_banks.py \
+     "/path/to/MyPack" --out /tmp/op3000-mypack-xpl
+   ```
+   Converted files are numbered starting at `100` (use `--start` if merging multiple conversions) so the 32 Factory presets (`001`–`032`) always remain first.
+3. **Copy the generated `.xpl` files** into `<plugin folder>/Presets/` (`Stampman3000 - VST - OP3000/Presets/`), keeping the `001`–`032` Factory files in place.
+
+Projects saved with a full plugin state chunk continue to recall their sound. Projects that saved only an old VST program index cannot recall the removed VST program list.
+
+## Mac desktop (advanced)
+
+OP3000 1.1.0 includes **unsigned** macOS desktop builds (`macOS-arm64` and `macOS-intel64`) for **MPC desktop software 3.10.2 or later**. Copy `Stampman3000 - VST - OP3000` into `<your Documents folder>/MPC 3/VST2 Plugins`. Because the Mac binaries are not Apple-notarized, macOS Gatekeeper may block them after download. Only for plugins you trust, open Terminal and run once:
+
+```bash
+xattr -dr com.apple.quarantine "<your Documents folder>/MPC 3/VST2 Plugins/Stampman3000 - VST - OP3000"
+```
+
+Then choose **Tools > Rescan 'External' Plugins** (or restart MPC desktop).
 
 ## Highlights
 - **Dual-Chip Yamaha FM Core (`dsp/YamahaSiliconFm.h`)**:
@@ -71,6 +93,6 @@ Screen Mode follows the active tab or sub-tab. Operator pages use the time and l
 bash tools/build_all.sh
 bash tools/run_tests.sh
 ```
-The combined archive is `dist/op3000-1.0.4-mpc.zip`. Per-architecture catalogue zips (`OP3000-1.0.4-mpc-armv7.zip` and `OP3000-1.0.4-mpc-aarch64.zip`) are built and validated by `tools/ci_release_check.py`. See [CHANGELOG.md](CHANGELOG.md) for release history.
+The combined archive is `dist/op3000-1.1.0-mpc.zip`. Per-architecture catalogue zips (`OP3000-1.1.0-mpc-armv7.zip` and `OP3000-1.1.0-mpc-aarch64.zip`) are built and validated by `tools/ci_release_check.py`. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ☕ If this saves you time, you can [buy me a coffee](https://paypal.me/johnnybarter1).

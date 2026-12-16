@@ -16,6 +16,7 @@ import json
 import math
 import os
 import random
+import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -438,13 +439,13 @@ def build_page1():
 
     # Bottom Row Vertical Arcade Faders (Envelope + Detune + Chorus + Delay!)
     faders_spec = [
-        (6,  "macro_att",  416,  y_bot_f, 44, 132, "fader_op3_red.png",   65, "ATTACK",    "SLOW", "FAST", True,  ARC_RED_HI),
-        (7,  "macro_dec",  565,  y_bot_f, 44, 132, "fader_op3_gold.png",  65, "DECAY",     "LONG", "SNAP", True,  ARC_GOLD),
-        (8,  "macro_rel",  714,  y_bot_f, 44, 132, "fader_op3_cream.png", 65, "RELEASE",   "LONG", "DRY",  True,  CREAM),
-        (9,  "detune",     863,  y_bot_f, 44, 132, "fader_op3_teal.png",  65, "DETUNE",    "WIDE", "0",    False, ARC_TEAL),
+        (6,  "macro_att",  416,  y_bot_f, 48, 132, "fader_op3_red.png",   65, "ATTACK",    "SLOW", "FAST", True,  ARC_RED_HI),
+        (7,  "macro_dec",  565,  y_bot_f, 48, 132, "fader_op3_gold.png",  65, "DECAY",     "LONG", "SNAP", True,  ARC_GOLD),
+        (8,  "macro_rel",  714,  y_bot_f, 48, 132, "fader_op3_cream.png", 65, "RELEASE",   "LONG", "DRY",  True,  CREAM),
+        (9,  "detune",     863,  y_bot_f, 48, 132, "fader_op3_teal.png",  65, "DETUNE",    "WIDE", "0",    False, ARC_TEAL),
 
-        (15, "chorus_mix", 1023, y_bot_f, 44, 132, "fader_op3_teal.png",  65, "CHORUS",    "10",   "0",    False, ARC_TEAL),
-        (16, "delay_mix",  1171, y_bot_f, 44, 132, "fader_op3_red.png",   65, "DELAY SEND", "10",   "0",    False, ARC_RED_HI),
+        (15, "chorus_mix", 1023, y_bot_f, 48, 132, "fader_op3_teal.png",  65, "CHORUS",    "10",   "0",    False, ARC_TEAL),
+        (16, "delay_mix",  1171, y_bot_f, 48, 132, "fader_op3_red.png",   65, "DELAY SEND", "10",   "0",    False, ARC_RED_HI),
     ]
 
     knobs = []
@@ -470,8 +471,8 @@ def build_page1():
     ]
 
     labels = [
-        {"param": 70, "id": "stat_info", "x": 52,  "y": 80, "w": 296, "h": 33, "size": 17, "color": "ff5cf2cc"},
-        {"param": 71, "id": "stat_chip", "x": 894, "y": 50, "w": 230, "h": 44, "size": 18, "color": "fffcc244"},
+        {"param": 70, "id": "stat_info", "x": 52,  "y": 78, "w": 296, "h": 36, "size": 22, "color": "ff5cf2cc"},
+        {"param": 71, "id": "stat_chip", "x": 894, "y": 50, "w": 230, "h": 44, "size": 22, "color": "fffcc244"},
     ]
 
     out = img.resize((W, H), Image.LANCZOS).convert("RGB")
@@ -533,7 +534,7 @@ def build_page2():
         {"param": 2, "id": "alg_crt_p2", "cx": 679, "cy": 46, "w": 348, "h": 48, "strip": "alg_crt_mini_8.png", "frames": 8},
     ]
     labels = [
-        {"param": 71, "id": "stat_chip_p2", "x": 888, "y": 24, "w": 330, "h": 44, "size": 18, "color": "fffcc244"},
+        {"param": 71, "id": "stat_chip_p2", "x": 888, "y": 24, "w": 330, "h": 44, "size": 22, "color": "fffcc244"},
     ]
 
     out = img.resize((W, H), Image.LANCZOS).convert("RGB")
@@ -598,10 +599,10 @@ def build_page3():
 
     # Bottom row tactile vertical faders on Page 3!
     faders_spec = [
-        (56, "opm_noise",  110,  y_bot_f, 44, 132, "fader_op3_gold.png",   65, "OP4 NOISE",  "HIGH", "OFF", False, ARC_GOLD),
-        (58, "dac_grit",   404,  y_bot_f, 44, 132, "fader_op3_red.png",    65, "DAC GRIT",   "GRIT", "CLN", False, ARC_RED_HI),
-        (60, "psg_decay",  569,  y_bot_f, 44, 132, "fader_op3_teal.png",   65, "PSG TIME",   "LONG", "SHORT", False, ARC_TEAL),
-        (16, "delay_send_p3", 1028, y_bot_f, 44, 132, "fader_op3_red.png", 65, "DLY SEND",   "10",   "0",    False, ARC_RED_HI),
+        (56, "opm_noise",  110,  y_bot_f, 48, 132, "fader_op3_gold.png",   65, "OP4 NOISE",  "HIGH", "OFF", False, ARC_GOLD),
+        (58, "dac_grit",   404,  y_bot_f, 48, 132, "fader_op3_red.png",    65, "DAC GRIT",   "GRIT", "CLN", False, ARC_RED_HI),
+        (60, "psg_decay",  569,  y_bot_f, 48, 132, "fader_op3_teal.png",   65, "PSG TIME",   "LONG", "SHORT", False, ARC_TEAL),
+        (16, "delay_send_p3", 1028, y_bot_f, 48, 132, "fader_op3_red.png", 65, "DLY SEND",   "10",   "0",    False, ARC_RED_HI),
         (0,  "volume",     1172, y_bot_f, 52, 138, "fader_op3_master.png", 65, "MASTER VOL", "MAX",  "0",    False, ARC_RED_HI),
     ]
 
@@ -622,7 +623,7 @@ def build_page3():
         })
 
     labels = [
-        {"param": 70, "id": "stat_info_p3", "x": 914, "y": 26, "w": 304, "h": 46, "size": 18, "color": "ff5cf2cc"},
+        {"param": 70, "id": "stat_info_p3", "x": 914, "y": 26, "w": 304, "h": 46, "size": 22, "color": "ff5cf2cc"},
     ]
     out = img.resize((W, H), Image.LANCZOS).convert("RGB")
     return out, {"knobs": knobs, "strips": [], "labels": labels}
@@ -696,16 +697,16 @@ def build_page4():
 
     faders_spec = [
         # Module 1: Dedicated Pre-HPF Fader
-        (75, "filt_hpf",   257,  y_bot_f, 44, 132, "fader_op3_teal.png",   65, "HPF CUT",    "4.5k", "OFF", False, ARC_TEAL),
+        (75, "filt_hpf",   257,  y_bot_f, 48, 132, "fader_op3_teal.png",   65, "HPF CUT",    "4.5k", "OFF", False, ARC_TEAL),
 
         # Module 2: Poly Filter ADSR Vertical Faders
-        (80, "filt_att",   416,  y_bot_f, 44, 132, "fader_op3_red.png",    65, "ATTACK",     "3.5s", "1ms", False, ARC_RED_HI),
-        (81, "filt_dec",   565,  y_bot_f, 44, 132, "fader_op3_gold.png",   65, "DECAY",      "6.0s", "8ms", False, ARC_GOLD),
-        (82, "filt_sus",   714,  y_bot_f, 44, 132, "fader_op3_cream.png",  65, "SUSTAIN",    "10",   "0",   False, CREAM),
-        (83, "filt_rel",   863,  y_bot_f, 44, 132, "fader_op3_teal.png",   65, "RELEASE",    "6.0s", "8ms", False, ARC_TEAL),
+        (80, "filt_att",   416,  y_bot_f, 48, 132, "fader_op3_red.png",    65, "ATTACK",     "3.5s", "1ms", False, ARC_RED_HI),
+        (81, "filt_dec",   565,  y_bot_f, 48, 132, "fader_op3_gold.png",   65, "DECAY",      "6.0s", "8ms", False, ARC_GOLD),
+        (82, "filt_sus",   714,  y_bot_f, 48, 132, "fader_op3_cream.png",  65, "SUSTAIN",    "10",   "0",   False, CREAM),
+        (83, "filt_rel",   863,  y_bot_f, 48, 132, "fader_op3_teal.png",   65, "RELEASE",    "6.0s", "8ms", False, ARC_TEAL),
 
         # Module 3: FM Bite & Master Output Faders
-        (5,  "fm_bite",    1023, y_bot_f, 44, 132, "fader_op3_gold.png",   65, "FM BITE",    "+",    "-",   True,  ARC_GOLD),
+        (5,  "fm_bite",    1023, y_bot_f, 48, 132, "fader_op3_gold.png",   65, "FM BITE",    "+",    "-",   True,  ARC_GOLD),
         (0,  "volume",     1171, y_bot_f, 52, 138, "fader_op3_master.png", 65, "MASTER VOL", "MAX",  "0",   False, ARC_RED_HI),
     ]
 
@@ -732,8 +733,8 @@ def build_page4():
     ]
 
     labels = [
-        {"param": 70, "id": "stat_info_p4", "x": 52,  "y": 80, "w": 296, "h": 33, "size": 17, "color": "ff5cf2cc"},
-        {"param": 85, "id": "stat_filt_p4", "x": 894, "y": 50, "w": 230, "h": 44, "size": 18, "color": "fffcc244"},
+        {"param": 70, "id": "stat_info_p4", "x": 52,  "y": 78, "w": 296, "h": 36, "size": 22, "color": "ff5cf2cc"},
+        {"param": 85, "id": "stat_filt_p4", "x": 894, "y": 50, "w": 230, "h": 44, "size": 22, "color": "fffcc244"},
     ]
 
     out = img.resize((W, H), Image.LANCZOS).convert("RGB")
@@ -1200,6 +1201,29 @@ def make_sounds_tile():
     return img.resize((w, h), Image.LANCZOS).convert("RGB")
 
 
+def make_track_edit_icon(path):
+    """Draw the 64 × 64 round Track Edit icon in OP3000's arcade colours."""
+    sdk_root = os.environ.get("MPC_SDK")
+    if sdk_root:
+        tools_dir = os.path.join(sdk_root, "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+    from skin_art import track_edit_icon
+
+    size = 256
+    artwork = Image.new("RGB", (size, size), ARC_RED[:3])
+    dr = ImageDraw.Draw(artwork)
+    dr.ellipse((12, 12, 244, 244), fill=(26, 25, 27), outline=ARC_GOLD[:3], width=8)
+    for y, amount, color in ((84, 0.85, VFD_MINT[:3]), (172, 1.5, VFD_CORAL[:3])):
+        trace = []
+        for i in range(176):
+            phase = 2 * math.tau * i / 175
+            signal = math.sin(phase + amount * math.sin(2 * phase))
+            trace.append((40 + i, round(y - 18 * signal)))
+        dr.line(trace, fill=color, width=6, joint="curve")
+    track_edit_icon(artwork, path)
+
+
 def main():
     os.makedirs(SKIN_DIR, exist_ok=True)
     for f in os.listdir(SKIN_DIR):
@@ -1209,6 +1233,7 @@ def main():
     browser_images = os.path.join(SKIN_DIR, "browser_images")
     os.makedirs(browser_images, exist_ok=True)
     make_sounds_tile().save(os.path.join(browser_images, "soundsmode.png"), optimize=True)
+    make_track_edit_icon(os.path.join(browser_images, "trackedit.png"))
 
     print("Rendering OP3000 Page 1 (1986 Arcade Cabinet + Curved-Glass CRT + Knobs & Faders)...")
     bg1, m1 = build_page1()
@@ -1264,10 +1289,10 @@ def main():
         "knob_op_7way.png":         make_knob_strip(54, 7,  -110, 110, cap_col=CAP_SILVER, dark_ptr=True),
 
         # Authentic 1986 Recessed Vertical Faders
-        "fader_op3_red.png":        make_op3000_fader_strip(44, 132, 65, stripe_col=ARC_RED_HI),
-        "fader_op3_gold.png":       make_op3000_fader_strip(44, 132, 65, stripe_col=ARC_GOLD),
-        "fader_op3_teal.png":       make_op3000_fader_strip(44, 132, 65, stripe_col=(82, 206, 214, 255)),
-        "fader_op3_cream.png":      make_op3000_fader_strip(44, 132, 65, stripe_col=CREAM),
+        "fader_op3_red.png":        make_op3000_fader_strip(48, 132, 65, stripe_col=ARC_RED_HI),
+        "fader_op3_gold.png":       make_op3000_fader_strip(48, 132, 65, stripe_col=ARC_GOLD),
+        "fader_op3_teal.png":       make_op3000_fader_strip(48, 132, 65, stripe_col=(82, 206, 214, 255)),
+        "fader_op3_cream.png":      make_op3000_fader_strip(48, 132, 65, stripe_col=CREAM),
         "fader_op3_master.png":     make_op3000_fader_strip(52, 138, 65, stripe_col=ARC_RED_HI),
     }
     for name, im in strips.items():

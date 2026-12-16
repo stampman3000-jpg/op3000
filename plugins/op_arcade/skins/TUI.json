@@ -742,7 +742,7 @@
           }
         },
         {
-          "key": "k_fader_op3_red_44x132_bi",
+          "key": "k_fader_op3_red_48x132_bi",
           "value": {
             "version": 2,
             "actions": [
@@ -808,7 +808,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -837,14 +837,14 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
           }
         },
         {
-          "key": "k_fader_op3_gold_44x132_bi",
+          "key": "k_fader_op3_gold_48x132_bi",
           "value": {
             "version": 2,
             "actions": [
@@ -910,7 +910,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -939,14 +939,14 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
           }
         },
         {
-          "key": "k_fader_op3_cream_44x132_bi",
+          "key": "k_fader_op3_cream_48x132_bi",
           "value": {
             "version": 2,
             "actions": [
@@ -1012,7 +1012,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -1041,14 +1041,14 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
           }
         },
         {
-          "key": "k_fader_op3_teal_44x132_uni",
+          "key": "k_fader_op3_teal_48x132_uni",
           "value": {
             "version": 2,
             "actions": [
@@ -1114,7 +1114,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -1143,14 +1143,14 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
           }
         },
         {
-          "key": "k_fader_op3_red_44x132_uni",
+          "key": "k_fader_op3_red_48x132_uni",
           "value": {
             "version": 2,
             "actions": [
@@ -1216,7 +1216,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -1245,7 +1245,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
@@ -2782,7 +2782,7 @@
           }
         },
         {
-          "key": "k_fader_op3_gold_44x132_uni",
+          "key": "k_fader_op3_gold_48x132_uni",
           "value": {
             "version": 2,
             "actions": [
@@ -2848,7 +2848,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -2877,7 +2877,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
@@ -3190,7 +3190,7 @@
           }
         },
         {
-          "key": "k_fader_op3_cream_44x132_uni",
+          "key": "k_fader_op3_cream_48x132_uni",
           "value": {
             "version": 2,
             "actions": [
@@ -3256,7 +3256,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               },
               {
@@ -3285,7 +3285,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 44 132"
+                  "bounds": "0 0 48 132"
                 }
               }
             ]
@@ -3560,7 +3560,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 17.0
+                      "height": 22.0
                     },
                     "colour": "ff5cf2cc",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -3580,7 +3580,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "52 80 296 33"
+                "bounds": "52 78 296 36"
               }
             },
             {
@@ -3597,7 +3597,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "fffcc244",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -3915,7 +3915,7 @@
               "componentData": {
                 "version": 1,
                 "name": "macro_att",
-                "type": "k_fader_op3_red_44x132_bi",
+                "type": "k_fader_op3_red_48x132_bi",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -3936,7 +3936,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "394 406 44 132"
+                "bounds": "392 406 48 132"
               }
             },
             {
@@ -3944,7 +3944,7 @@
               "componentData": {
                 "version": 1,
                 "name": "macro_dec",
-                "type": "k_fader_op3_gold_44x132_bi",
+                "type": "k_fader_op3_gold_48x132_bi",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -3965,7 +3965,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "543 406 44 132"
+                "bounds": "541 406 48 132"
               }
             },
             {
@@ -3973,7 +3973,7 @@
               "componentData": {
                 "version": 1,
                 "name": "macro_rel",
-                "type": "k_fader_op3_cream_44x132_bi",
+                "type": "k_fader_op3_cream_48x132_bi",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -3994,7 +3994,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "692 406 44 132"
+                "bounds": "690 406 48 132"
               }
             },
             {
@@ -4002,7 +4002,7 @@
               "componentData": {
                 "version": 1,
                 "name": "detune",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -4023,7 +4023,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "841 406 44 132"
+                "bounds": "839 406 48 132"
               }
             },
             {
@@ -4031,7 +4031,7 @@
               "componentData": {
                 "version": 1,
                 "name": "chorus_mix",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -4052,7 +4052,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "1001 406 44 132"
+                "bounds": "999 406 48 132"
               }
             },
             {
@@ -4060,7 +4060,7 @@
               "componentData": {
                 "version": 1,
                 "name": "delay_mix",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -4081,7 +4081,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "1149 406 44 132"
+                "bounds": "1147 406 48 132"
               }
             }
           ]
@@ -4180,7 +4180,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "fffcc244",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -5227,7 +5227,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "fffcc244",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -6246,7 +6246,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "ff5cf2cc",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -6593,7 +6593,7 @@
               "componentData": {
                 "version": 1,
                 "name": "opm_noise",
-                "type": "k_fader_op3_gold_44x132_uni",
+                "type": "k_fader_op3_gold_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -6614,7 +6614,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "88 402 44 132"
+                "bounds": "86 402 48 132"
               }
             },
             {
@@ -6622,7 +6622,7 @@
               "componentData": {
                 "version": 1,
                 "name": "dac_grit",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -6643,7 +6643,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "382 402 44 132"
+                "bounds": "380 402 48 132"
               }
             },
             {
@@ -6651,7 +6651,7 @@
               "componentData": {
                 "version": 1,
                 "name": "psg_decay",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -6672,7 +6672,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "547 402 44 132"
+                "bounds": "545 402 48 132"
               }
             },
             {
@@ -6680,7 +6680,7 @@
               "componentData": {
                 "version": 1,
                 "name": "delay_send_p3",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -6701,7 +6701,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "1006 402 44 132"
+                "bounds": "1004 402 48 132"
               }
             },
             {
@@ -6801,7 +6801,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "ff5cf2cc",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -7148,7 +7148,7 @@
               "componentData": {
                 "version": 1,
                 "name": "opm_noise",
-                "type": "k_fader_op3_gold_44x132_uni",
+                "type": "k_fader_op3_gold_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7169,7 +7169,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "88 402 44 132"
+                "bounds": "86 402 48 132"
               }
             },
             {
@@ -7177,7 +7177,7 @@
               "componentData": {
                 "version": 1,
                 "name": "dac_grit",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7198,7 +7198,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "382 402 44 132"
+                "bounds": "380 402 48 132"
               }
             },
             {
@@ -7206,7 +7206,7 @@
               "componentData": {
                 "version": 1,
                 "name": "psg_decay",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7227,7 +7227,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "547 402 44 132"
+                "bounds": "545 402 48 132"
               }
             },
             {
@@ -7235,7 +7235,7 @@
               "componentData": {
                 "version": 1,
                 "name": "delay_send_p3",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7256,7 +7256,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "1006 402 44 132"
+                "bounds": "1004 402 48 132"
               }
             },
             {
@@ -7440,7 +7440,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 17.0
+                      "height": 22.0
                     },
                     "colour": "ff5cf2cc",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -7460,7 +7460,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "52 80 296 33"
+                "bounds": "52 78 296 36"
               }
             },
             {
@@ -7477,7 +7477,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "SemiBold",
-                      "height": 18.0
+                      "height": 22.0
                     },
                     "colour": "fffcc244",
                     "justification": "horizontallyCentred verticallyCentred",
@@ -7766,7 +7766,7 @@
               "componentData": {
                 "version": 1,
                 "name": "filt_hpf",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7787,7 +7787,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "235 406 44 132"
+                "bounds": "233 406 48 132"
               }
             },
             {
@@ -7795,7 +7795,7 @@
               "componentData": {
                 "version": 1,
                 "name": "filt_att",
-                "type": "k_fader_op3_red_44x132_uni",
+                "type": "k_fader_op3_red_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7816,7 +7816,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "394 406 44 132"
+                "bounds": "392 406 48 132"
               }
             },
             {
@@ -7824,7 +7824,7 @@
               "componentData": {
                 "version": 1,
                 "name": "filt_dec",
-                "type": "k_fader_op3_gold_44x132_uni",
+                "type": "k_fader_op3_gold_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7845,7 +7845,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "543 406 44 132"
+                "bounds": "541 406 48 132"
               }
             },
             {
@@ -7853,7 +7853,7 @@
               "componentData": {
                 "version": 1,
                 "name": "filt_sus",
-                "type": "k_fader_op3_cream_44x132_uni",
+                "type": "k_fader_op3_cream_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7874,7 +7874,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "692 406 44 132"
+                "bounds": "690 406 48 132"
               }
             },
             {
@@ -7882,7 +7882,7 @@
               "componentData": {
                 "version": 1,
                 "name": "filt_rel",
-                "type": "k_fader_op3_teal_44x132_uni",
+                "type": "k_fader_op3_teal_48x132_uni",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7903,7 +7903,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "841 406 44 132"
+                "bounds": "839 406 48 132"
               }
             },
             {
@@ -7911,7 +7911,7 @@
               "componentData": {
                 "version": 1,
                 "name": "fm_bite",
-                "type": "k_fader_op3_gold_44x132_bi",
+                "type": "k_fader_op3_gold_48x132_bi",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -7932,7 +7932,7 @@
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "1001 406 44 132"
+                "bounds": "999 406 48 132"
               }
             },
             {

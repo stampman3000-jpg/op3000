@@ -62,29 +62,38 @@ bool near (float a, float b)
 
 void testFactoryPrograms (AEffect* effect, const OpArcadePlugin& plugin)
 {
-    assert (effect->numPrograms == (int) std::size (kShippedEnvelopes));
-    for (int program = 0; program < effect->numPrograms; ++program)
+    // SDK 1.2 ships the 32 Factory sounds as .xpl files, leaving 1 Default slot
+    // whose startup sound matches Factory preset 0 (Outrun-ish Brass).
+    assert (effect->numPrograms == 1);
+    const auto startup = plugin.snapshotParams();
+    for (int op = 0; op < 4; ++op)
     {
-        effect->dispatcher (effect, effSetProgram, 0, program, nullptr, 0.0f);
-        const auto p = plugin.snapshotParams();
-        for (int op = 0; op < 4; ++op)
+        const auto actual = envelope (startup.op[op]);
+        for (int control = 0; control < 4; ++control)
         {
-            const auto actual = envelope (p.op[op]);
-            for (int control = 0; control < 4; ++control)
-            {
-                const int expected = kShippedEnvelopes[program][op][control];
-                const float maximum = control < 2 ? 31.0f : 15.0f;
-                assert (actual[control] == expected);
-                const int raw = 21 + 8 * op + control;
-                const int visible = 86 + 4 * op + control;
-                assert (near (effect->getParameter (effect, raw), expected / maximum));
-                assert (near (effect->getParameter (effect, visible), 1.0f - expected / maximum));
-            }
-            const int d1r = kShippedEnvelopes[program][op][1];
-            assert (p.op[op].d2r == (d1r >= 10 ? d1r / 4 : 0));
+            const int expected = kShippedEnvelopes[0][op][control];
+            const float maximum = control < 2 ? 31.0f : 15.0f;
+            assert (actual[control] == expected);
+            const int raw = 21 + 8 * op + control;
+            const int visible = 86 + 4 * op + control;
+            assert (near (effect->getParameter (effect, raw), expected / maximum));
+            assert (near (effect->getParameter (effect, visible), 1.0f - expected / maximum));
         }
     }
-    std::puts ("PASS  All 32 shipped presets retain their raw envelopes and derived D2R");
+
+    int count = 0;
+    const ArcadePreset* presets = factoryPresets (count);
+    assert (count == (int) std::size (kShippedEnvelopes));
+    for (int program = 0; program < count; ++program)
+    {
+        for (int op = 0; op < 4; ++op)
+        {
+            const auto actual = envelope (presets[program].p.op[op]);
+            for (int control = 0; control < 4; ++control)
+                assert (actual[control] == kShippedEnvelopes[program][op][control]);
+        }
+    }
+    std::puts ("PASS  Startup sound and all 32 factory presets retain their raw envelopes and views");
 }
 
 void testAutomation (AEffect* effect, const OpArcadePlugin& plugin)

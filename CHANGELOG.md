@@ -2,6 +2,15 @@
 
 All notable changes to OP3000 are documented here.
 
+## 1.1.0
+
+- **MPC Plugin Builder SDK 1.2 migration:** Built with Akai MPC Plugin Builder SDK 1.2 (`sdk-version: "1.2"`), shipping standalone ARMv7 (`file32`), standalone AArch64 (`file64`), and unsigned macOS desktop (`macOS-arm64`, `macOS-intel64`) libraries in one shared plugin folder.
+- **Desktop GUI layouts (`tools/desktop.py`):** Added `GUI-Popout.json` (5 tabbed views covering all 81 playable parameters, max 17 visible at once) and `GUI-ProgramEdit.json` (14 front-panel controls at 880 × 359 px on screen).
+- **MPC Factory `.xpl` presets:** Replaced built-in `addProgram` registration and runtime JSON bank scanning with 32 portable `.xpl` Factory presets (`001-Factory-...` to `032-Factory-...`) generated from `plugins/op_arcade/presets/presets.json`. Startup sound remains *Outrun-ish Brass*.
+- **Offline JSON-to-XPL converter (`tools/convert_banks.py`, `tools/read_legacy_banks.cpp`):** Reproduces legacy loader defaults, `base`, `operators`, `params`, `pick` rules, and reversed envelope aliases, preserving pack names whether pointed at a banks root, single pack folder, pack JSON file, or single-preset file.
+- **Track Edit icon & touch screen cleanup:** Added 64 × 64 round `browser_images/trackedit.png` alongside 270 × 110 `soundsmode.png`, enlarged status labels to 22 px, and widened vertical faders to 48 px. Preserved `TUI.json`, `Q-Links.json`, and all column-grouped Q-Link maps.
+- **Compatibility:** UID (`OPAR`), all 102 parameter IDs/order/ranges/defaults, reversed envelope views (`86..101`), and the DSP core are bit-exact with `1.0.4`. Full-chunk saved projects recall identically; projects saving only an old VST program index cannot recall the removed built-in program list.
+
 ## 1.0.4
 
 - **Expansion preset bank loader (`bridge/OpArcadeBankLoader.h`):** Scans `<drive>/MPC Documents/OP3000 Banks/` (persists across plugin updates) and `<plugin folder>/Content/banks/` on plugin load, appending `.json` expansion packs after the 32 factory presets grouped by category (`Cat: Name`).

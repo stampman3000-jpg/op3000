@@ -288,6 +288,52 @@ public:
         }
     }
 
+    void scanBankFile (const std::string& path)
+    {
+        if (! isRegularFile (path) || ! hasJsonExt (path)) return;
+        std::vector<ExpansionPreset> loosePresets;
+        const std::string fileName = baseNameOf (path);
+        loadJsonFile (path, cleanBankName (stripExt (fileName)), "", loosePresets);
+        if (! loosePresets.empty())
+        {
+            ExpansionBank userBank;
+            userBank.name = "User";
+            userBank.presets = std::move (loosePresets);
+            mergeOrAddBank (std::move (userBank));
+        }
+    }
+
+    void scanSinglePackFolder (const std::string& dir, const std::string& explicitPackName = "")
+    {
+        if (dir.empty() || ! visitedDirs_.insert (dir).second) return;
+        if (! isDirectory (dir)) return;
+
+        ExpansionBank bank;
+        bank.name = explicitPackName.empty() ? cleanBankName (baseNameOf (dir)) : explicitPackName;
+        if (bank.name.empty()) bank.name = "User";
+        loadBankFolder (dir, "", bank);
+        if (! bank.presets.empty())
+            mergeOrAddBank (std::move (bank));
+    }
+
+    // Smart entry point for offline conversion: distinguishes a banks root
+    // (e.g. "OP3000 Banks/" or "banks/", or a directory holding pack JSONs /
+    // nested pack folders) from a single pack folder (whose own name is the pack).
+    void scanPathAuto (const std::string& path)
+    {
+        if (isRegularFile (path))
+        {
+            scanBankFile (path);
+            return;
+        }
+        if (! isDirectory (path)) return;
+
+        if (looksLikeBanksRoot (path))
+            scanBanksDir (path);
+        else
+            scanSinglePackFolder (path);
+    }
+
     const std::vector<ExpansionBank>& banks() const { return banks_; }
 
     // Format label for MPC's 24-char VST program name: "Cat: Name" (trimmed to 23 chars).
@@ -352,6 +398,95 @@ private:
         std::string s = raw;
         for (char& c : s) if (c == '_' || c == '-') c = ' ';
         return s;
+    }
+
+    static std::string baseNameOf (const std::string& path)
+    {
+        std::string p = path;
+        while (p.size() > 1 && p.back() == '/') p.pop_back();
+        const size_t slash = p.rfind ('/');
+        return slash == std::string::npos ? p : p.substr (slash + 1);
+    }
+
+    static std::string toLower (std::string s)
+    {
+        for (char& c : s) c = (char) std::tolower ((unsigned char) c);
+        return s;
+    }
+
+    static bool isPackJsonFile (const std::string& path)
+    {
+        if (! isRegularFile (path) || ! hasJsonExt (path)) return false;
+        std::ifstream f (path, std::ios::in | std::ios::binary);
+        if (! f) return false;
+        std::ostringstream ss;
+        ss << f.rdbuf();
+        const std::string src = ss.str();
+        if (src.empty() || src.size() > 2 * 1024 * 1024) return false;
+        mini_json::Value root;
+        mini_json::Parser parser (src);
+        if (! parser.parse (root) || root.type != mini_json::Value::Object) return false;
+        const auto* pr = root.get ("presets");
+        const auto* ca = root.get ("candidates");
+        return (pr && pr->type == mini_json::Value::Array)
+            || (ca && ca->type == mini_json::Value::Array);
+    }
+
+    static bool isKnownCategoryName (const std::string& raw)
+    {
+        static const std::set<std::string> kCats = {
+            "arp", "arps", "bass", "basses", "bell", "bells", "brass", "chord", "chords",
+            "drum", "drums", "fx", "keys", "lead", "leads", "misc", "organ", "pad", "pads",
+            "perc", "percussion", "pluck", "plucks", "sfx", "strings", "synth", "user"
+        };
+        return kCats.count (toLower (cleanBankName (raw))) > 0;
+    }
+
+    static bool looksLikeBanksRoot (const std::string& dir)
+    {
+        const std::string lowerName = toLower (baseNameOf (dir));
+        if (lowerName == "banks" || lowerName == "op3000 banks"
+            || lowerName == "stampman3000 - vst - op3000"
+            || (lowerName.size() > 6 && lowerName.compare (lowerName.size() - 6, 6, " banks") == 0))
+            return true;
+
+        bool hasDirectPackJson = false;
+        bool hasDirectSingleJson = false;
+        std::vector<std::string> subdirs;
+        for (const auto& entry : listDirSorted (dir))
+        {
+            if (entry.empty() || entry[0] == '.') continue;
+            const std::string full = dir + "/" + entry;
+            if (isDirectory (full))
+            {
+                subdirs.push_back (entry);
+            }
+            else if (hasJsonExt (entry))
+            {
+                if (isPackJsonFile (full)) hasDirectPackJson = true;
+                else hasDirectSingleJson = true;
+            }
+        }
+
+        if (hasDirectPackJson) return true;
+        if (hasDirectSingleJson) return false; // Direct single-preset JSONs -> single pack folder
+        if (subdirs.empty()) return false;
+
+        // Only subdirectories exist: check if any subdir has nested subdirs or pack JSONs.
+        bool allCategories = true;
+        for (const auto& sub : subdirs)
+        {
+            if (! isKnownCategoryName (sub)) allCategories = false;
+            const std::string fullSub = dir + "/" + sub;
+            for (const auto& inner : listDirSorted (fullSub))
+            {
+                if (inner.empty() || inner[0] == '.') continue;
+                const std::string fullInner = fullSub + "/" + inner;
+                if (isDirectory (fullInner)) return true;
+                if (hasJsonExt (inner) && isPackJsonFile (fullInner)) return true;
+            }
+        }
+        return ! allCategories;
     }
 
     static std::string driveRootFromPluginFolder (const std::string& folder)

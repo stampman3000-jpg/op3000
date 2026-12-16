@@ -1,7 +1,6 @@
 // OP-ARCADE — Dual-Chip Silicon-Accurate YM2151 (OPM) + YM2612 (OPN2) + PSG Hybrid MPC Instrument.
 // Built on the official Akai MPC Plugin Builder SDK (mpc_plugin.h).
 
-#include "../../../bridge/OpArcadeBankLoader.h"
 #include "../../../bridge/OpArcadePresets.h"
 #include "../../../dsp/OpArcadeEngine.h"
 #include "mpc_plugin.h"
@@ -104,11 +103,9 @@ public:
     OpArcadePlugin() : mpc::Plugin (makeInfo()), engine_ (std::make_unique<OpArcadeEngine>())
     {
         registerAllParams();
-        registerFactoryPresets();
-        registerExpansionPresets();
+        applyInitialPreset();
 
         for (auto& d : uiDirty_) d.store (false, std::memory_order_relaxed);
-        setProgram (0);
         worker_ = std::thread ([this] { uiWorkerLoop(); });
     }
 
@@ -124,7 +121,7 @@ public:
         info.name         = "OP3000";
         info.vendor       = "Stampman3000";
         info.uniqueId     = MPC_FOURCC ('O', 'P', 'A', 'R');
-        info.version      = 1004;
+        info.version      = 1100;
         info.isInstrument = true;
         info.numInputs    = 0;
         info.numOutputs   = 2;
@@ -173,10 +170,11 @@ public:
         if (index == P_STAT_INFO)
         {
             const char* pname = programName (currentProgram());
+            const bool isDefault = ! pname || ! *pname || std::string (pname) == "Default";
             static const char* kChips[3] = { "OPM", "OPN2", "HYB" };
             const int cm = clampi (getInt (P_CHIP_MODE), 0, 2);
             const int av = activeVoicesAtomic_.load (std::memory_order_relaxed);
-            std::snprintf (buf, sizeof (buf), "%.17s | %s | V:%d", pname ? pname : "OP3000", kChips[cm], av);
+            std::snprintf (buf, sizeof (buf), "%.17s | %s | V:%d", isDefault ? "OP3000" : pname, kChips[cm], av);
             out = buf;
             return true;
         }
@@ -342,38 +340,12 @@ private:
                         : mpc::detail::getParameter (effect, index);
     }
 
-    // MPC's Sounds browser sends effSetProgram right after effSetChunk when loading an .xpl preset.
-    // Guard against that immediate re-pick so the loaded .xpl state is not stomped by a factory program.
-    void noteChunkLoaded()
-    {
-        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds> (
-            std::chrono::steady_clock::now().time_since_epoch()).count();
-        lastChunkLoadMs_.store (nowMs, std::memory_order_release);
-    }
-
-    bool shouldIgnorePostChunkSetProgram() const
-    {
-        const int64_t t = lastChunkLoadMs_.load (std::memory_order_acquire);
-        if (t <= 0) return false;
-        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds> (
-            std::chrono::steady_clock::now().time_since_epoch()).count();
-        return (nowMs - t) < 500;
-    }
-
     static VstIntPtr dispatchHost (AEffect* effect, VstInt32 opcode, VstInt32 index,
                                    VstIntPtr value, void* ptr, float opt)
     {
         auto* plugin = static_cast<OpArcadePlugin*> (mpc::detail::self (effect));
         if (plugin)
         {
-            if (opcode == effSetChunk && ptr)
-            {
-                const VstIntPtr ok = mpc::detail::dispatcher (effect, opcode, index, value, ptr, opt);
-                if (ok != 0) plugin->noteChunkLoaded();
-                return ok;
-            }
-            if (opcode == effSetProgram && plugin->shouldIgnorePostChunkSetProgram())
-                return 0;
             if (opcode == effGetChunk && ptr)
             {
                 // Save derived entries for hosts that inspect the chunk. On load the
@@ -594,103 +566,79 @@ private:
         }
     }
 
-    void registerFactoryPresets()
+    void applyInitialPreset()
     {
         int count = 0;
         const ArcadePreset* list = factoryPresets (count);
-        for (int i = 0; i < count; ++i)
+        if (count <= 0) return;
+
+        const SynthParams& p = list[0].p;
+        storeParamQuiet (P_VOLUME,     p.volume * 100.0f);
+        storeParamQuiet (P_CHIP_MODE,  (float) p.chipMode);
+        storeParamQuiet (P_ALG,        (float) p.alg);
+        storeParamQuiet (P_FEEDBACK,   (float) p.feedback);
+        storeParamQuiet (P_VOICE_MODE, (float) p.voiceMode);
+        storeParamQuiet (P_FM_BITE,    p.fmBite * 100.0f);
+        storeParamQuiet (P_MACRO_ATT,  p.macroAtt * 100.0f);
+        storeParamQuiet (P_MACRO_DEC,  p.macroDec * 100.0f);
+        storeParamQuiet (P_MACRO_REL,  p.macroRel * 100.0f);
+        storeParamQuiet (P_DETUNE,     p.detune * 100.0f);
+        storeParamQuiet (P_LFO_SPEED,  p.lfoSpeed * 100.0f);
+        storeParamQuiet (P_LFO_PM,     p.lfoPm * 100.0f);
+        storeParamQuiet (P_LFO_AM,     p.lfoAm * 100.0f);
+        storeParamQuiet (P_PSG_MIX,    p.psgMix * 100.0f);
+        storeParamQuiet (P_PCB_TONE,   (float) p.pcbTone);
+        storeParamQuiet (P_CHORUS_MIX, p.chorusMix * 100.0f);
+        storeParamQuiet (P_DELAY_MIX,  p.delayMix * 100.0f);
+
+        for (int op = 0; op < 4; ++op)
         {
-            const SynthParams& p = list[i].p;
-            std::vector<float> vals (P_OP_ENVELOPE_BASE, 0.0f);
-            vals[P_VOLUME]     = p.volume * 100.0f;
-            vals[P_CHIP_MODE]  = (float) p.chipMode;
-            vals[P_ALG]        = (float) p.alg;
-            vals[P_FEEDBACK]   = (float) p.feedback;
-            vals[P_VOICE_MODE] = (float) p.voiceMode;
-            vals[P_FM_BITE]    = p.fmBite * 100.0f;
-            vals[P_MACRO_ATT]  = p.macroAtt * 100.0f;
-            vals[P_MACRO_DEC]  = p.macroDec * 100.0f;
-            vals[P_MACRO_REL]  = p.macroRel * 100.0f;
-            vals[P_DETUNE]     = p.detune * 100.0f;
-            vals[P_LFO_SPEED]  = p.lfoSpeed * 100.0f;
-            vals[P_LFO_PM]     = p.lfoPm * 100.0f;
-            vals[P_LFO_AM]     = p.lfoAm * 100.0f;
-            vals[P_PSG_MIX]    = p.psgMix * 100.0f;
-            vals[P_PCB_TONE]   = (float) p.pcbTone;
-            vals[P_CHORUS_MIX] = p.chorusMix * 100.0f;
-            vals[P_DELAY_MIX]  = p.delayMix * 100.0f;
-
-            for (int op = 0; op < 4; ++op)
-            {
-                const int b = P_OP_BASE + op * 8;
-                vals[b + 0] = (float) p.op[op].mul;
-                vals[b + 1] = (float) (p.op[op].dt1 + 3);
-                vals[b + 2] = (float) p.op[op].dt2;
-                vals[b + 3] = (float) p.op[op].level;
-                vals[b + 4] = (float) p.op[op].ar;
-                vals[b + 5] = (float) p.op[op].d1r;
-                vals[b + 6] = (float) p.op[op].sl;
-                vals[b + 7] = (float) p.op[op].rr;
-                vals[P_OP_AM_BASE + op] = (float) p.op[op].am;
-            }
-
-            vals[P_CHIP_BLEND] = p.chipBlend * 100.0f;
-            vals[P_OPN2_OCT]   = (float) (p.opn2Oct + 1);
-            vals[P_OPN2_DET]   = p.opn2Detune * 100.0f;
-            vals[P_OPM_NOISE]  = (float) p.opmNoise;
-            vals[P_SSG_EG]     = (float) p.ssgEg;
-            vals[P_DAC_GRIT]   = p.dacGrit * 100.0f;
-            vals[P_PSG_WAVE]   = (float) p.psgWave;
-            vals[P_PSG_DECAY]  = p.psgDecay * 100.0f;
-            vals[P_VEL_SENS]   = p.velSens * 100.0f;
-            vals[P_PORTA]      = p.porta * 100.0f;
-            vals[P_BEND_RANGE] = (float) p.bendRange;
-            vals[P_LFO_WAVE]   = (float) p.lfoWave;
-            vals[P_DELAY_DIV]  = (float) p.delayDiv;
-            vals[P_DELAY_FB]   = p.delayFb * 100.0f;
-            vals[P_DELAY_TONE] = p.delayTone * 100.0f;
-
-            vals[P_FILT_MODE]    = (float) p.filtMode;
-            vals[P_FILT_CUT]     = p.filtCut * 100.0f;
-            vals[P_FILT_RES]     = p.filtRes * 100.0f;
-            vals[P_FILT_HPF]     = p.filtHpf * 100.0f;
-            vals[P_FILT_DRIVE]   = p.filtDrive * 100.0f;
-            vals[P_FILT_KEY]     = p.filtKey * 100.0f;
-            vals[P_FILT_ENV_AMT] = p.filtEnvAmt * 100.0f;
-            vals[P_FILT_VEL]     = p.filtVel * 100.0f;
-            vals[P_FILT_ATT]     = p.filtAtt * 100.0f;
-            vals[P_FILT_DEC]     = p.filtDec * 100.0f;
-            vals[P_FILT_SUS]     = p.filtSus * 100.0f;
-            vals[P_FILT_REL]     = p.filtRel * 100.0f;
-            vals[P_FILT_LFO]     = p.filtLfo * 100.0f;
-
-            addProgram (list[i].name, std::move (vals));
-        }
-    }
-
-    void registerExpansionPresets()
-    {
-        std::vector<BankParamSpec> specs;
-        specs.reserve (P_OP_ENVELOPE_BASE);
-        for (int i = 0; i < P_OP_ENVELOPE_BASE; ++i)
-        {
-            const auto& p = param (i);
-            specs.push_back ({ p.id, p.min, p.max, p.def, p.automatable });
+            const int b = P_OP_BASE + op * 8;
+            storeParamQuiet (b + 0, (float) p.op[op].mul);
+            storeParamQuiet (b + 1, (float) (p.op[op].dt1 + 3));
+            storeParamQuiet (b + 2, (float) p.op[op].dt2);
+            storeParamQuiet (b + 3, (float) p.op[op].level);
+            storeParamQuiet (b + 4, (float) p.op[op].ar);
+            storeParamQuiet (b + 5, (float) p.op[op].d1r);
+            storeParamQuiet (b + 6, (float) p.op[op].sl);
+            storeParamQuiet (b + 7, (float) p.op[op].rr);
+            storeParamQuiet (P_OP_AM_BASE + op, (float) p.op[op].am);
         }
 
-        OpArcadeBankLoader loader (P_OP_BASE, P_OP_AM_BASE, std::move (specs));
-        loader.scanStandardLocations (mpc::detail::computePluginFolder());
+        storeParamQuiet (P_CHIP_BLEND, p.chipBlend * 100.0f);
+        storeParamQuiet (P_OPN2_OCT,   (float) (p.opn2Oct + 1));
+        storeParamQuiet (P_OPN2_DET,   p.opn2Detune * 100.0f);
+        storeParamQuiet (P_OPM_NOISE,  (float) p.opmNoise);
+        storeParamQuiet (P_SSG_EG,     (float) p.ssgEg);
+        storeParamQuiet (P_DAC_GRIT,   p.dacGrit * 100.0f);
+        storeParamQuiet (P_PSG_WAVE,   (float) p.psgWave);
+        storeParamQuiet (P_PSG_DECAY,  p.psgDecay * 100.0f);
+        storeParamQuiet (P_VEL_SENS,   p.velSens * 100.0f);
+        storeParamQuiet (P_PORTA,      p.porta * 100.0f);
+        storeParamQuiet (P_BEND_RANGE, (float) p.bendRange);
+        storeParamQuiet (P_LFO_WAVE,   (float) p.lfoWave);
+        storeParamQuiet (P_DELAY_DIV,  (float) p.delayDiv);
+        storeParamQuiet (P_DELAY_FB,   p.delayFb * 100.0f);
+        storeParamQuiet (P_DELAY_TONE, p.delayTone * 100.0f);
 
-        for (const auto& bank : loader.banks())
+        storeParamQuiet (P_FILT_MODE,    (float) p.filtMode);
+        storeParamQuiet (P_FILT_CUT,     p.filtCut * 100.0f);
+        storeParamQuiet (P_FILT_RES,     p.filtRes * 100.0f);
+        storeParamQuiet (P_FILT_HPF,     p.filtHpf * 100.0f);
+        storeParamQuiet (P_FILT_DRIVE,   p.filtDrive * 100.0f);
+        storeParamQuiet (P_FILT_KEY,     p.filtKey * 100.0f);
+        storeParamQuiet (P_FILT_ENV_AMT, p.filtEnvAmt * 100.0f);
+        storeParamQuiet (P_FILT_VEL,     p.filtVel * 100.0f);
+        storeParamQuiet (P_FILT_ATT,     p.filtAtt * 100.0f);
+        storeParamQuiet (P_FILT_DEC,     p.filtDec * 100.0f);
+        storeParamQuiet (P_FILT_SUS,     p.filtSus * 100.0f);
+        storeParamQuiet (P_FILT_REL,     p.filtRel * 100.0f);
+        storeParamQuiet (P_FILT_LFO,     p.filtLfo * 100.0f);
+
+        for (int i = P_OP_ENVELOPE_BASE; i < P_COUNT; ++i)
         {
-            std::vector<const ExpansionPreset*> sorted;
-            sorted.reserve (bank.presets.size());
-            for (const auto& bp : bank.presets) sorted.push_back (&bp);
-            std::stable_sort (sorted.begin(), sorted.end(), [] (const ExpansionPreset* a, const ExpansionPreset* b) {
-                return a->category < b->category;
-            });
-            for (const ExpansionPreset* bp : sorted)
-                addProgram (OpArcadeBankLoader::formatProgramLabel (*bp).c_str(), bp->values);
+            const int raw = rawEnvelopeIndex (i);
+            storeParamQuiet (i, param (raw).max - get (raw));
         }
     }
 
@@ -766,7 +714,6 @@ private:
     std::atomic<int>  meterLAtomic_ { 0 };
     std::atomic<int>  meterRAtomic_ { 0 };
     std::atomic<int>  activeVoicesAtomic_ { 0 };
-    std::atomic<int64_t> lastChunkLoadMs_ { 0 };
     std::array<std::atomic<bool>, P_COUNT> uiDirty_ {};
     std::thread worker_;
 };

@@ -1,4 +1,5 @@
-// Unit tests for OP3000 JSON expansion bank loader and post-chunk effSetProgram guard.
+// Unit tests for OP3000 offline JSON expansion bank reader and post-chunk effSetProgram behavior.
+#include "../bridge/OpArcadeBankLoader.h"
 #include "../plugins/op_arcade/src/OpArcadePlugin.cpp"
 
 #include <cassert>
@@ -117,22 +118,22 @@ int main()
     ::rmdir (tmpDir.c_str());
     std::printf ("PASS  Expansion bank JSON loader (base, pick, operators dt1, aliases, labels)\n");
 
-    // 2. Test post-effSetChunk effSetProgram guard
-    effect->dispatcher (effect, effSetProgram, 0, 1, nullptr, 0.0f);
+    // 2. Test post-effSetChunk effSetProgram behavior with the single Default slot
     effect->setParameter (effect, P_FM_BITE, plugin->param (P_FM_BITE).toNormalised (42.0f));
     void* chunkPtr = nullptr;
     const VstIntPtr chunkSize = effect->dispatcher (effect, effGetChunk, 0, 0, &chunkPtr, 0.0f);
     assert (chunkSize > 0 && chunkPtr != nullptr);
     std::vector<char> saved (static_cast<const char*> (chunkPtr), static_cast<const char*> (chunkPtr) + chunkSize);
 
-    // Switch to program 0, restore chunk, then immediately send effSetProgram(0) like MPC's Sounds browser does.
+    // Mutate state, simulate host selecting stored program before restoring chunk, then follow-up effSetProgram(0).
+    effect->setParameter (effect, P_FM_BITE, plugin->param (P_FM_BITE).toNormalised (-15.0f));
     effect->dispatcher (effect, effSetProgram, 0, 0, nullptr, 0.0f);
     const VstIntPtr loaded = effect->dispatcher (effect, effSetChunk, 0, (VstIntPtr) saved.size(), saved.data(), 0.0f);
     assert (loaded == 1);
-    effect->dispatcher (effect, effSetProgram, 0, 0, nullptr, 0.0f); // must be ignored!
+    effect->dispatcher (effect, effSetProgram, 0, 0, nullptr, 0.0f);
     const float biteAfter = plugin->snapshotParams().fmBite * 100.0f;
     assert (std::fabs (biteAfter - 42.0f) < 0.5f);
-    std::printf ("PASS  Post-effSetChunk effSetProgram guard preserves loaded preset state\n");
+    std::printf ("PASS  Default slot leaves restored chunk intact across effSetProgram calls\n");
 
     effect->dispatcher (effect, effClose, 0, 0, nullptr, 0.0f);
     return 0;

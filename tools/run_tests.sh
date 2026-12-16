@@ -37,7 +37,11 @@ clang++ -std=c++17 -O3 -Wall -Wextra "$ROOT/tests/bench_op_arcade.cpp" -o "$TMP/
 
 if [ -x "$MPC_SDK/.sdk-tools/host_sim" ]; then
   echo ""
-  echo "== 3/3: Official Akai SDK host_sim Verification =="
+  echo "== 3/4: Official Akai SDK host_sim Verification =="
   "$MPC_SDK/.sdk-tools/host_sim" "$ROOT/plugins/op_arcade/build/native/op3000.dylib" test \
     --wav "$TMP/op_arcade_test.wav"
+
+  echo ""
+  echo "== 4/4: SDK 1.2 Migration, Offline Converter & Legacy Verification =="
+  python3 "$ROOT/tests/test_sdk12_migration.py"
 fi
