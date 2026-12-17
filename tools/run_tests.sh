@@ -44,4 +44,5 @@ if [ -x "$MPC_SDK/.sdk-tools/host_sim" ]; then
   echo ""
   echo "== 4/4: SDK 1.2 Migration, Offline Converter & Legacy Verification =="
   python3 "$ROOT/tests/test_sdk12_migration.py"
+  python3 "$ROOT/tests/test_bank_to_xpl.py"
 fi

@@ -70,7 +70,22 @@ def expand_values(raw_vals, params):
     return full
 
 
-def export_banks(sources, output, first_number, pack_override, sdk):
+def _close(got, expected):
+    got, expected = float(got), float(expected)
+    return abs(got - expected) <= 1e-3 * max(1.0, abs(got), abs(expected))
+
+
+def check_preset_values(path, expected, params, sdk):
+    values, _ = sdk.parse_chunk(sdk.fxb_unwrap(sdk.read_xpl(path)["state"])[3])
+    ids = [p["id"] for p in params]
+    if list(values) != ids:
+        raise ValueError(f"{path.name} does not store OP3000's parameter list")
+    for pid, exp in zip(ids, expected):
+        if not _close(values[pid], exp):
+            raise ValueError(f"{path.name} {pid}: file has {values[pid]}, loader has {exp}")
+
+
+def export_banks(sources, output, first_number, pack_override, sdk, flat_pack=None):
     if output.exists() or output.is_symlink():
         raise ValueError(f"choose a new export directory: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -97,14 +112,26 @@ def export_banks(sources, output, first_number, pack_override, sdk):
 
         entries = []
         expanded_all = []
+        pack_folder = clean_name(flat_pack, "Pack") if flat_pack else ""
+        if pack_folder.lower() == "factory":
+            raise ValueError("pack name cannot be Factory")
         for number, sound in enumerate(sounds, first_number):
-            group = pack_override if pack_override else sound["group"]
-            entries.append({
-                "number": number,
-                "group": clean_name(group, "User"),
-                "folder": clean_name(sound["folder"], "User"),
-                "name": clean_name(sound["name"], "Preset"),
-            })
+            if pack_folder:
+                # One folder, the pack name: NNN-Pack-Preset.xpl. Category stays in the
+                # loader order, not in the filename, so the MPC list shows the pack.
+                entries.append({
+                    "number": number,
+                    "folder": pack_folder,
+                    "name": clean_name(sound["name"], "Preset"),
+                })
+            else:
+                group = pack_override if pack_override else sound["group"]
+                entries.append({
+                    "number": number,
+                    "group": clean_name(group, "User"),
+                    "folder": clean_name(sound["folder"], "User"),
+                    "name": clean_name(sound["name"], "Preset"),
+                })
             expanded_all.append(expand_values(sound["values"], params))
 
         resolved = sdk.resolve({"presets": entries}, registry, sdk.Report())
@@ -126,6 +153,9 @@ def export_banks(sources, output, first_number, pack_override, sdk):
             path = stage / (entry["stem"] + ".xpl")
             with path.open("x", encoding="utf-8", newline="\n") as fh:
                 fh.write(sdk.xpl_text(manifest, uid, fingerprint, entry["name"], state))
+        if pack_folder:
+            for entry, expected in zip(resolved, expanded_all, strict=True):
+                check_preset_values(stage / (entry["stem"] + ".xpl"), expected, params, sdk)
 
         output.mkdir()
         try:

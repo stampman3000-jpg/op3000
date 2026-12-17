@@ -13,28 +13,22 @@ Licensed under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NO
 
 - **MPC Plugin Builder SDK 1.2 & MPC Desktop (macOS):** Built with Akai MPC Plugin Builder SDK 1.2 for standalone ARMv7 (`file32`), standalone AArch64 (`file64`), Apple Silicon (`macOS-arm64`), and Intel Mac (`macOS-intel64`). Adds dedicated desktop layouts (`GUI-Popout.json` with 5 tabbed pages covering all 81 playable parameters and `GUI-ProgramEdit.json` with 14 front-panel controls).
 - **MPC Factory `.xpl` Preset Bank:** Replaces the 32 built-in VST programs and runtime JSON scans with 32 portable `.xpl` Factory presets (`001-Factory-...` through `032-Factory-...`) built from `plugins/op_arcade/presets/presets.json`. Startup sound remains *Outrun-ish Brass*.
-- **Offline JSON-to-XPL Bank Converter (`tools/convert_banks.py`):** Converts legacy JSON expansion packs, pack folders, or `OP3000 Banks/` roots into portable `.xpl` files numbered from `100` so Factory presets stay first.
+- **Expansion `.xpl` files:** JSON banks are no longer read from `MPC Documents/OP3000 Banks`. Convert a pack with `tools/bank_to_xpl` and drop the files into `Presets/` after Factory.
 - **Track Edit Icon & Touch UI Cleanup:** Adds the round 64 × 64 `Plugin Skins/browser_images/trackedit.png` icon alongside the 270 × 110 `soundsmode.png` tile, enlarges status labels to 22 px, and widens vertical faders to 48 px for reliable touch targeting while preserving the 1986 arcade CRT look and all Q-Link maps.
 
 **Compatibility:** UID (`OPAR`), all 102 parameter IDs, indices, ranges, defaults, reversed operator envelope views (`86..101`), and the DSP core are unchanged from `1.0.4`. Projects saved with a full state chunk still recall their sound identically; a project that saved only an old VST program number cannot recall the removed built-in program list. See [CHANGELOG.md](CHANGELOG.md).
 
-## Converting JSON Expansion Banks
+## Expansion banks
 
-OP3000 1.1.0 uses MPC's native `.xpl` preset files in `<plugin folder>/Presets/` instead of scanning JSON folders at load time. If you used JSON expansion packs with 1.0.4:
+OP3000 reads presets from `<plugin folder>/Presets/`. It does not read `MPC Documents/OP3000 Banks`. Factory files are `001-Factory-...` through `032-Factory-...`. An expansion pack is more `.xpl` files in that same folder, numbered from `101` upward so Factory stays first and the pack name is the folder the MPC shows (`101-My Bank-Warm Bass.xpl`).
 
-1. **Keep a backup** of your original `.json` packs (for example in `MPC Documents/OP3000 Banks/`).
-2. **Convert them offline** with `tools/convert_banks.py` (with `MPC_SDK` set to MPC Plugin Builder SDK 1.2 and a native OP3000 build ready):
-   ```bash
-   # Point at your whole banks root (each subfolder or pack JSON keeps its own pack name):
-   MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2 python3 tools/convert_banks.py \
-     "/path/to/MPC Documents/OP3000 Banks" --out /tmp/op3000-converted-xpl
+Keep a backup of the JSON. With `MPC_SDK` set and a native build ready:
 
-   # Or point at a single pack folder or pack JSON file (the folder/pack keeps its own name):
-   MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2 python3 tools/convert_banks.py \
-     "/path/to/MyPack" --out /tmp/op3000-mypack-xpl
-   ```
-   Converted files are numbered starting at `100` (use `--start` if merging multiple conversions) so the 32 Factory presets (`001`–`032`) always remain first.
-3. **Copy the generated `.xpl` files** into `<plugin folder>/Presets/` (`Stampman3000 - VST - OP3000/Presets/`), keeping the `001`–`032` Factory files in place.
+```bash
+python3 tools/bank_to_xpl "My Bank.json" /tmp/op3000-bank --prefix 101 --pack "My Bank"
+```
+
+Copy the `.xpl` files into `Stampman3000 - VST - OP3000/Presets/` beside Factory. A catalogue upgrade replaces `NNN-Factory-` files and leaves every other `.xpl` in place. `tools/convert_banks.py` still converts a banks root or several packs in one go; those filenames also keep a category field (`NNN-Pack-Category-Name.xpl`).
 
 Projects saved with a full plugin state chunk continue to recall their sound. Projects that saved only an old VST program index cannot recall the removed VST program list.
 
