@@ -135,19 +135,19 @@ class Sdk12MigrationTests(unittest.TestCase):
                 "name": "Solo Lead", "category": "Lead", "params": {"chip_mode": 2, "fm_bite": 25},
             }), encoding="utf-8")
 
-            # Case 1: Pointed at banks root -> each pack keeps its own name!
+            # Case 1: Pointed at banks root -> each pack keeps its own name as folder, starting at 033!
             out_root = tmp / "out_root"
             files_root = self.run_converter([banks_root], out_root)
             self.assertEqual(files_root, [
-                "100-ArcadeKeys-Keys-FM Tine.xpl",
-                "101-Electro-Bass-Alias Check.xpl",
-                "102-Electro-Pad-Stereo Strings.xpl",
-                "103-Synthwave-Bass-Deep Sub.xpl",
-                "104-Synthwave-Lead-Neon Saw.xpl",
+                "033-ArcadeKeys-FM Tine.xpl",
+                "034-Electro-Alias Check.xpl",
+                "035-Electro-Stereo Strings.xpl",
+                "036-Synthwave-Deep Sub.xpl",
+                "037-Synthwave-Neon Saw.xpl",
             ])
 
             # Verify Stereo Strings chunk has exact operators dt1 (-2 -> 1, +3 -> 6), dt2=2, and consistent reversed env views!
-            attrib, _, vals, _ = parse_xpl_chunk(out_root / "102-Electro-Pad-Stereo Strings.xpl", self.sdk)
+            attrib, _, vals, _ = parse_xpl_chunk(out_root / "035-Electro-Stereo Strings.xpl", self.sdk)
             self.assertEqual(attrib["file"], "VST:OP3000")
             self.assertEqual(attrib["uid"], "4f504152")
             self.assertEqual(len(vals), 102)
@@ -160,35 +160,35 @@ class Sdk12MigrationTests(unittest.TestCase):
             self.assertAlmostEqual(vals["op1_att_time"], 15.0, places=3)  # 31 - 16 = 15
 
             # Verify reversed alias (op1_att_time=5 -> raw op1_ar=26, view op1_att_time=5)
-            _, _, vals_alias, _ = parse_xpl_chunk(out_root / "101-Electro-Bass-Alias Check.xpl", self.sdk)
+            _, _, vals_alias, _ = parse_xpl_chunk(out_root / "034-Electro-Alias Check.xpl", self.sdk)
             self.assertAlmostEqual(vals_alias["op1_ar"], 26.0, places=3)
             self.assertAlmostEqual(vals_alias["op1_att_time"], 5.0, places=3)
 
             # Case 2: Pointed at single flat pack folder -> folder name is the pack, NOT "User"!
             out_flat = tmp / "out_flat"
             files_flat = self.run_converter([arcade_keys], out_flat)
-            self.assertEqual(files_flat, ["100-ArcadeKeys-Keys-FM Tine.xpl"])
+            self.assertEqual(files_flat, ["033-ArcadeKeys-FM Tine.xpl"])
 
             # Case 3: Pointed at single pack folder with category subfolders -> folder name is the pack!
             out_cat = tmp / "out_cat"
             files_cat = self.run_converter([synthwave], out_cat)
             self.assertEqual(files_cat, [
-                "100-Synthwave-Bass-Deep Sub.xpl",
-                "101-Synthwave-Lead-Neon Saw.xpl",
+                "033-Synthwave-Deep Sub.xpl",
+                "034-Synthwave-Neon Saw.xpl",
             ])
 
             # Case 4: Pointed at single pack JSON file -> title is the pack!
             out_pack = tmp / "out_pack"
             files_pack = self.run_converter([electro_json], out_pack)
             self.assertEqual(files_pack, [
-                "100-Electro-Bass-Alias Check.xpl",
-                "101-Electro-Pad-Stereo Strings.xpl",
+                "033-Electro-Alias Check.xpl",
+                "034-Electro-Stereo Strings.xpl",
             ])
 
             # Case 5: Pointed at single-preset JSON file -> converts cleanly!
             out_single = tmp / "out_single"
             files_single = self.run_converter([single_preset], out_single)
-            self.assertEqual(files_single, ["100-User-Lead-Solo Lead.xpl"])
+            self.assertEqual(files_single, ["033-User-Solo Lead.xpl"])
 
     def test_host_sim_native_and_desktop_mac_binaries(self):
         if not self.host_sim.is_file():

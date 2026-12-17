@@ -20,15 +20,16 @@ Licensed under the **MIT License** — see [LICENSE](LICENSE) and [NOTICE.md](NO
 
 ## Expansion banks
 
-OP3000 reads presets from `<plugin folder>/Presets/`. It does not read `MPC Documents/OP3000 Banks`. Factory files are `001-Factory-...` through `032-Factory-...`. An expansion pack is more `.xpl` files in that same folder, numbered from `101` upward so Factory stays first and the pack name is the folder the MPC shows (`101-My Bank-Warm Bass.xpl`).
+OP3000 reads presets from `<plugin folder>/Presets/`. It does not read `MPC Documents/OP3000 Banks`. Factory files are `001-Factory-...` through `032-Factory-...`. The MPC's scrollable preset list stops at any gap in the numbers, so an expansion pack numbers straight on from `033` with no gap and uses the pack name as the folder (`033-My Bank-Warm Bass.xpl`). Pass `--start` when stacking another pack after an existing one.
 
 Keep a backup of the JSON. With `MPC_SDK` set and a native build ready:
 
 ```bash
-python3 tools/bank_to_xpl "My Bank.json" /tmp/op3000-bank --prefix 101 --pack "My Bank"
+python3 tools/bank_to_xpl "My Bank.json" /tmp/op3000-bank --pack "My Bank"
+python3 tools/bank_to_xpl "Second Bank.json" /tmp/op3000-bank-2 --pack "Second Bank" --start 49
 ```
 
-Copy the `.xpl` files into `Stampman3000 - VST - OP3000/Presets/` beside Factory. A catalogue upgrade replaces `NNN-Factory-` files and leaves every other `.xpl` in place. `tools/convert_banks.py` still converts a banks root or several packs in one go; those filenames also keep a category field (`NNN-Pack-Category-Name.xpl`).
+Copy the `.xpl` files into `Stampman3000 - VST - OP3000/Presets/` beside Factory. A catalogue upgrade replaces only the `.xpl` files that ship in the zip and leaves every other `.xpl` in place. Note: a future release adding factory presets would collide with pack numbers, so new factory presets should be appended at the end or packs renumbered. `tools/convert_banks.py` still converts a banks root or several packs in one go (`NNN-Pack-Name.xpl`).
 
 Projects saved with a full plugin state chunk continue to recall their sound. Projects that saved only an old VST program index cannot recall the removed VST program list.
 

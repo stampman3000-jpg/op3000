@@ -85,6 +85,10 @@ def check_preset_values(path, expected, params, sdk):
             raise ValueError(f"{path.name} {pid}: file has {values[pid]}, loader has {exp}")
 
 
+def factory_count():
+    return len(json.loads((PROJECT / "presets/presets.json").read_text(encoding="utf-8"))["presets"])
+
+
 def export_banks(sources, output, first_number, pack_override, sdk, flat_pack=None):
     if output.exists() or output.is_symlink():
         raise ValueError(f"choose a new export directory: {output}")
@@ -97,18 +101,17 @@ def export_banks(sources, output, first_number, pack_override, sdk, flat_pack=No
         raise ValueError("build the SDK 1.2 OP3000 native library (with no built-in programs) before converting")
 
     params = registry["params"]
+    min_start = factory_count() + 1
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         work = Path(temp)
         sounds = read_banks(sources, work, sdk, registry)
         if not sounds:
             raise ValueError("the supplied files and bank directories contained no legacy presets")
         if first_number is None:
-            first_number = 100
-            while first_number + len(sounds) - 1 >= first_number * 10:
-                first_number *= 10
+            first_number = min_start
         last_number = first_number + len(sounds) - 1
-        if not 100 <= first_number <= last_number <= 99999 or len(str(first_number)) != len(str(last_number)):
-            raise ValueError("choose a start number of at least 100 with room for the whole bank at the same digit width")
+        if not min_start <= first_number <= last_number <= 99999:
+            raise ValueError(f"choose a start number of at least {min_start} with room for the whole bank")
 
         entries = []
         expanded_all = []
@@ -116,22 +119,14 @@ def export_banks(sources, output, first_number, pack_override, sdk, flat_pack=No
         if pack_folder.lower() == "factory":
             raise ValueError("pack name cannot be Factory")
         for number, sound in enumerate(sounds, first_number):
-            if pack_folder:
-                # One folder, the pack name: NNN-Pack-Preset.xpl. Category stays in the
-                # loader order, not in the filename, so the MPC list shows the pack.
-                entries.append({
-                    "number": number,
-                    "folder": pack_folder,
-                    "name": clean_name(sound["name"], "Preset"),
-                })
-            else:
-                group = pack_override if pack_override else sound["group"]
-                entries.append({
-                    "number": number,
-                    "group": clean_name(group, "User"),
-                    "folder": clean_name(sound["folder"], "User"),
-                    "name": clean_name(sound["name"], "Preset"),
-                })
+            folder = pack_folder or clean_name(pack_override if pack_override else sound["group"], "User")
+            if folder.lower() == "factory":
+                raise ValueError("pack name cannot be Factory")
+            entries.append({
+                "number": number,
+                "folder": folder,
+                "name": clean_name(sound["name"], "Preset"),
+            })
             expanded_all.append(expand_values(sound["values"], params))
 
         resolved = sdk.resolve({"presets": entries}, registry, sdk.Report())
@@ -170,7 +165,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sources", nargs="+", type=Path, help="JSON packs, single presets, pack folders, or banks roots")
     parser.add_argument("--out", required=True, type=Path, help="new directory for the converted .xpl files")
-    parser.add_argument("--start", type=int, help="first preset number (default 100, or wider for a large bank)")
+    parser.add_argument("--start", type=int, help="first preset number (default: 33, right after Factory; pass to stack packs)")
     parser.add_argument("--pack", help="override the pack (group) name for all exported presets")
     args = parser.parse_args()
 
